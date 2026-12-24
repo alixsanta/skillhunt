@@ -1,0 +1,47 @@
+**Titre du Ticket :** [SH-55] Rattraper les transcodages terminés pendant un arrêt du monolithe
+**Type :** Correctif
+**Priorité :** High (un simple redéploiement suffit à bloquer un média définitivement)
+**Estimation :** 2 Story Points
+**Compétences RNCP visées :** C2.2.2 (tests), C2.1.2 (qualité)
+**Lot :** Lot 1 — EP04
+
+> Hypothèse laissée ouverte par la recette de SH-16b, **confirmée le 2026-12-24** en arrêtant
+> `backend-core` pendant un transcodage.
+
+### Constat
+
+`backend-core` apprend la fin d'un transcodage par le flux d'événements de BullMQ, lu « à partir
+de maintenant » à chaque démarrage (`lastEventId || '$'`, `queue-events.js`). Un job terminé
+pendant un arrêt n'est donc jamais transcrit : le média reste `UPLOADED` pour toujours, alors
+que ses fichiers sont prêts et que Redis connaît le résultat.
+
+Second trou, trouvé en corrigeant le premier : quand l'enfilement échoue (503), le code
+promettait que le média « pourra être réenfilé », mais rien ne le faisait.
+
+### Correction
+
+`MediaReconciler` compare, au démarrage puis toutes les 5 minutes, les médias `UPLOADED` ou
+`PROCESSING` à l'état réel de leur job dans la file :
+
+| Job dans la file | Action |
+|---|---|
+| terminé | résultat transcrit (`READY`), ou `FAILED` s'il est illisible |
+| en échec | `FAILED` avec sa raison |
+| en attente ou en cours | rien |
+| absent depuis plus de 2 minutes | réenfilé |
+
+L'écouteur d'événements reste le chemin rapide. **Écarté** : relire le flux depuis un identifiant
+mémorisé. Il faudrait le persister, et le flux est tronqué par BullMQ : au-delà d'un certain
+volume, des événements manqueraient quand même.
+
+### À faire au merge avec SH-16b
+
+SH-16b traduit les raisons d'échec internes de BullMQ dans l'écouteur (`raisonUtilisateur`).
+Le rattrapage doit passer par la même traduction. À appliquer dès que les deux sont réunis.
+
+### Definition of Done (DoD)
+
+- [x] Tests unitaires de chaque cas du tableau, et de l'isolation entre médias.
+- [ ] Issue relue depuis un vrai Redis, sans aucun événement reçu.
+- [ ] Média réellement bloqué par la recette, débloqué au démarrage du correctif.
+- [ ] CI verte.

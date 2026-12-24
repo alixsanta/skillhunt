@@ -33,6 +33,13 @@ Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`]
 
 ## [Non publié]
 
+### Corrigé
+
+- **Une vidéo restait bloquée si le serveur redémarrait pendant son traitement** (SH-55). La
+  fin du transcodage n'était annoncée qu'une fois ; si personne n'écoutait, elle était perdue.
+  L'état des vidéos en cours est désormais comparé à la file, au démarrage puis toutes les
+  5 minutes. Un traitement jamais mis en file est relancé par le même mécanisme.
+
 ### Sécurité
 
 **Résorption de la cinquième vague de dérive npm** (SH-49)

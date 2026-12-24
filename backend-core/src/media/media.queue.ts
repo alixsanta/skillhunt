@@ -25,6 +25,13 @@ export interface TranscodeJobResult {
   renditions: MediaRendition[];
 }
 
+/** Issue réelle d'un transcodage, telle que la file la connaît (SH-55). */
+export type TranscodeOutcome =
+  | { state: 'completed'; result: unknown }
+  | { state: 'failed'; reason: string }
+  | { state: 'pending' }
+  | { state: 'missing' };
+
 /**
  * Producteur BullMQ du monolithe (SH-16a).
  *
@@ -62,6 +69,23 @@ export class MediaQueue implements OnModuleDestroy {
       connection: this.connection,
     });
     this.events = new QueueEvents(MEDIA_QUEUE_NAME, { connection: this.eventsConnection });
+  }
+
+  /** Lit dans la file l'issue du job d'un média, sans dépendre des événements (SH-55). */
+  async getTranscodeOutcome(mediaId: string): Promise<TranscodeOutcome> {
+    const job = await this.queue.getJob(mediaId);
+    if (!job) {
+      return { state: 'missing' };
+    }
+    const state = await job.getState();
+    if (state === 'completed') {
+      return { state, result: job.returnvalue };
+    }
+    if (state === 'failed') {
+      return { state, reason: job.failedReason || 'Échec du transcodage' };
+    }
+    // En attente, différé entre deux tentatives, ou en cours chez un worker.
+    return { state: 'pending' };
   }
 
   /**
