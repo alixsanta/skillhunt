@@ -117,3 +117,12 @@ export class PaginatedMediaDto {
   @ApiProperty({ example: 20 })
   limit!: number;
 }
+
+/** URL de lecture signée d'un fichier du média, à durée courte. */
+export class SignedMediaUrlDto {
+  @ApiProperty({ description: 'URL GET signée, utilisable sans en-tête d\'authentification' })
+  url!: string;
+
+  @ApiProperty({ example: 900, description: 'Durée de validité de l\'URL, en secondes' })
+  expiresIn!: number;
+}
