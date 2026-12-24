@@ -81,6 +81,20 @@ Scénario : étanchéité entre freelances
 - **Le message du 409 de quota n'a pas eu à changer** : « Supprimez-en un avant d'en
   ajouter » est devenu vrai.
 
+### Recette de bout en bout — 2026-12-24
+
+Backend de la branche lancé contre la stack (PostgreSQL, Redis, LocalStack, vrai worker de
+SH-16b), comptes jetables, vidéos générées par ffmpeg.
+
+| Scénario | Résultat |
+|---|---|
+| Média `READY` : sans jeton / recruteur / autre freelance | 401 / 403 / **404**, ligne et 6 objets intacts |
+| Suppression par le propriétaire | **204**, média absent de la liste, **stockage vide** ; la rejouer rend 404 |
+| Transcodage réellement en cours | **409**, et le transcodage va quand même au bout |
+| Job encore en attente dans la file | **204**, et **rien n'est redéposé** ensuite |
+| Le même média, une fois son transcodage fini | **204**, stockage vide |
+| Quota plein (20 brouillons) | 409, suppression d'un brouillon, **nouvelle déclaration acceptée** |
+
 ### Definition of Done (DoD)
 
 - [x] Route `DELETE` documentée Swagger (`@ApiResponse` 204/404/409/503).
@@ -91,10 +105,9 @@ Scénario : étanchéité entre freelances
       sabotage**.
 - [x] Sort du `PROCESSING` tranché (voir ci-dessus) et testé au niveau du service.
 - [x] Tests d'intégration de `releaseTranscode` contre un vrai Redis : **exécutés le 2026-11-11, 5/5 verts**. Un vrai worker tient le job : BullMQ refuse bien de le retirer tant qu'il est actif, puis le laisse partir une fois terminé.
-- [ ] ⛔ **Recette de bout en bout non faite** (session interrompue avant).
-- [ ] ⛔ **`src/api/schema.d.ts` non régénéré** : `npm run gen:api` exige le backend démarré.
-      Le front n'en dépend pas (un `DELETE` sans corps ne consomme aucun type), mais le
-      contrat généré ne porte pas encore la route.
+- [x] **Recette de bout en bout faite le 2026-12-24, 20/20 vérifications** (section ci-dessus).
+- [x] `src/api/schema.d.ts` régénéré depuis le Swagger de la branche : seule la route
+      `DELETE` s'ajoute, rien d'autre ne bouge.
 - [x] Message de quota cohérent avec ce que le produit permet réellement.
 - [x] Lint, `format:check`, tests et build verts en local (backend 287 tests, front 279).
 - [ ] CI : invérifiable tant que le compte GitHub est verrouillé pour facturation.
