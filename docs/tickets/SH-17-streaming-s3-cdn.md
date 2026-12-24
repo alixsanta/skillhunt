@@ -50,11 +50,42 @@ Scénario : aucune clé interne ne sort
   Alors elle ne contient aucun chemin de stockage brut
 ```
 
+## Décision : CloudFront non provisionné (D2)
+
+Les fichiers sont servis par URLs signées S3, sans CDN. Aucun compte AWS n'est ouvert et
+aucun trafic ne le justifie : un CDN ajouterait un coût et une configuration invérifiable.
+
+- **Ce qui changerait** : la signature, dans `S3StorageService.getSignedUrl` (clé CloudFront
+  au lieu de SigV4). Ni les routes, ni le service de lecture, ni le front n'en dépendent.
+- **Ce qui déclencherait la décision** : un trafic réel, ou une latence mesurée hors Europe.
+
+## Recette du 2026-12-24
+
+Backend de la branche contre la stack Docker : vraie file, vrai transcodage, comptes jetables.
+
+| Vérifié | Résultat |
+|---|---|
+| Vidéo 720p avec son : pistes `360p` et `720p` | décodées par ffmpeg depuis les URLs signées, sans erreur |
+| Vidéo 320×240 : piste unique `240p` | idem |
+| Débit réel de chaque piste sous le débit annoncé | 0,91 / 1,02 · 1,04 / 3,22 · 0,37 / 0,48 Mb/s |
+| Autre freelance · sans jeton | 404 · 401 sur les trois lectures |
+| Brouillon dans la liste recruteur · `?status=FAILED` | invisible · 400 |
+| Playlist redemandée | rend des URLs neuves |
+| Lien falsifié · lien expiré | 403 · 403 `Request has expired` (voir ci-dessous) |
+
+**Le LocalStack de la stack ne contrôle aucune signature** : il sert un fichier après
+expiration, et même sans signature. Les deux derniers refus ont donc été vérifiés sur un
+LocalStack jetable lancé avec `S3_SKIP_SIGNATURE_VALIDATION=0`. Ce dernier sert encore les
+requêtes anonymes ; sur AWS, un bucket est privé par défaut. À revérifier au premier bucket réel.
+
+**Non couvert :** le rôle `ADMIN` n'est vérifié que par les tests automatisés, faute de compte
+administrateur jetable ; la gateway n'a pas été traversée ; aucun navigateur n'a lu la vidéo, le lecteur arrivant avec SH-18b.
+
 ## Definition of Done (DoD)
 
-- [ ] Quatre routes de lecture, documentées Swagger.
-- [ ] Étanchéité testée sur chaque route, et vérifiée par sabotage.
-- [ ] Recette de bout en bout : la vidéo se décode depuis les URLs signées.
-- [ ] Décision CloudFront consignée.
-- [ ] Contrat front régénéré.
+- [x] Quatre routes de lecture, documentées Swagger.
+- [x] Étanchéité testée sur chaque route, et vérifiée par sabotage.
+- [x] Recette de bout en bout : la vidéo se décode depuis les URLs signées.
+- [x] Décision CloudFront consignée.
+- [x] Contrat front régénéré.
 - [ ] Lint, tests, build et CI verts.

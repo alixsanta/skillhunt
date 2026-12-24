@@ -222,6 +222,19 @@ interne ne sort de l'API**, comme `PublicCertification` exclut `s3Key`.
 - Le `:rendition` est un **paramètre de chemin validé par liste blanche** (`360p|720p|1080p`). C'est le
   vecteur de traversée de chemin de cette feature : il ne touche **jamais** une clé S3 par concaténation.
 
+> **Amendement du 2026-12-24 (SH-17)** — quatre points de cette section ont changé à
+> l'implémentation, confrontés au code réel :
+>
+> - **Poster en `200 { url, expiresIn }`, pas en 302.** Une balise `<img>` ne peut pas porter
+>   l'en-tête `Authorization` (jeton en mémoire, SH-20) : la redirection aurait toujours été
+>   précédée d'un 401. Le front demande l'URL, puis la donne à `<img src>`.
+> - **`:rendition` validé par motif (`^\d{1,4}p$`) puis cherché dans les pistes du média**, et
+>   non par la liste `360p|720p|1080p` : une source plus basse que 360p produit une piste à sa
+>   propre hauteur (`240p`). La garantie tient : le paramètre ne compose jamais une clé S3.
+> - **`READY` exigé pour tous**, propriétaire compris : le poster n'existe pas avant.
+> - **`BANDWIDTH` = (débit vidéo + 128 000) × 1,1** : le débit enregistré est la cible vidéo
+>   seule, sans l'audio ni le conteneur.
+
 ## 7. Contrat du worker (`media-service`)
 
 ```ts

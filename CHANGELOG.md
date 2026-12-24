@@ -35,6 +35,13 @@ Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`]
 
 ### Ajouté
 
+**Lecture des vidéos du portfolio — côté API** (SH-17)
+- Un recruteur liste les vidéos **prêtes** d'un freelance et les lit en HLS, dans les
+  qualités réellement disponibles. L'affichage dans l'application suit avec SH-18b.
+- Segments et poster servis par **URLs signées de 15 min**, lus directement sur le stockage :
+  aucun octet vidéo ne traverse l'API, aucune clé interne n'en sort.
+- Une vidéo d'un autre freelance, en traitement ou en échec répond **404**, jamais 403.
+
 **Le portfolio devient réellement lisible — pipeline de transcodage** (SH-16b)
 - **`ffprobe`** sonde la durée, les dimensions et la **projection 360°** d'une vidéo
   déposée. Aucune projection serveur : la détection pose un drapeau, le rendu WebGL
