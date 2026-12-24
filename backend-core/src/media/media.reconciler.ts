@@ -6,6 +6,7 @@ import { Media } from './media.entity';
 import { MediaStatus } from '../common/enums';
 import { MediaQueue } from './media.queue';
 import { MediaService } from './media.service';
+import { raisonUtilisateur } from './media.listener';
 
 /**
  * Délai avant de considérer qu'un job ABSENT de la file est réellement perdu. La
@@ -98,7 +99,7 @@ export class MediaReconciler implements OnApplicationBootstrap {
         return true;
 
       case 'failed':
-        await this.mediaService.markFailed(media.id, outcome.reason);
+        await this.mediaService.markFailed(media.id, raisonUtilisateur(outcome.reason));
         return true;
 
       case 'missing':

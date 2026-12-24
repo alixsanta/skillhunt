@@ -34,10 +34,10 @@ L'écouteur d'événements reste le chemin rapide. **Écarté** : relire le flux
 mémorisé. Il faudrait le persister, et le flux est tronqué par BullMQ : au-delà d'un certain
 volume, des événements manqueraient quand même.
 
-### À faire au merge avec SH-16b
+### Réunion avec SH-16b — faite
 
-SH-16b traduit les raisons d'échec internes de BullMQ dans l'écouteur (`raisonUtilisateur`).
-Le rattrapage doit passer par la même traduction. À appliquer dès que les deux sont réunis.
+Le rattrapage passe par `raisonUtilisateur`, comme l'écouteur : une raison d'échec interne de
+BullMQ est traduite de la même façon, quel que soit le chemin qui l'a apprise. Testé.
 
 ### Definition of Done (DoD)
 

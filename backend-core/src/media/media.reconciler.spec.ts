@@ -71,6 +71,21 @@ describe('MediaReconciler (SH-55)', () => {
     expect(service.markFailed).toHaveBeenCalledWith('m1', 'Fichier illisible');
   });
 
+  it('traduit les raisons internes de BullMQ, comme l\'écouteur d\'événements', async () => {
+    // Même média, même échec : le message affiché ne doit pas dépendre du chemin qui l'a
+    // appris (événement reçu ou rattrapage).
+    const { reconciler, service } = contexte([media('m1')], {
+      m1: { state: 'failed', reason: 'job stalled more than allowable limit' },
+    });
+
+    await reconciler.reconcile();
+
+    expect(service.markFailed).toHaveBeenCalledWith(
+      'm1',
+      'Le traitement a été interrompu. Déposez de nouveau la vidéo.',
+    );
+  });
+
   it('laisse tranquille un transcodage encore en cours', async () => {
     const { reconciler, service, queue } = contexte([media('m1')], { m1: { state: 'pending' } });
 
