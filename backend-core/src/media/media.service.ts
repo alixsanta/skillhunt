@@ -14,7 +14,7 @@ import { STORAGE_SERVICE, StorageService, StoredObjectHead } from '../storage/st
 import { ALLOWED_MEDIA_MIME_TYPES, CreateMediaDto } from './dto/create-media.dto';
 import { QueryMediaDto } from './dto/query-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
-import { MediaQueue, TranscodeJobResult } from './media.queue';
+import { MediaQueue, TranscodeJobData, TranscodeJobResult } from './media.queue';
 
 /**
  * Vue publique d'un média. EXCLUT `sourceKey`, `posterKey` et `hlsPrefix` : aucune clé
@@ -304,13 +304,9 @@ export class MediaService {
     const saved = await this.mediaRepo.save(media);
 
     // Après la sauvegarde : si l'enfilement échoue (503), le média reste UPLOADED et
-    // pourra être réenfilé, plutôt que de perdre la trace d'un fichier bien déposé.
-    await this.queue.enqueueTranscode({
-      mediaId,
-      sourceKey: media.sourceKey,
-      outputPrefix: `${prefix}hls/`,
-      posterKey: `${prefix}poster.jpg`,
-    });
+    // sera réenfilé par `MediaReconciler` (SH-55), plutôt que de perdre la trace d'un
+    // fichier bien déposé.
+    await this.queue.enqueueTranscode(this.buildTranscodeJob(saved));
 
     return this.toPublic(saved);
   }
@@ -372,6 +368,17 @@ export class MediaService {
   buildSourceKey(freelanceId: string, mediaId: string, contentType: string): string {
     const extension = EXTENSIONS[contentType] ?? 'bin';
     return `private/media/${freelanceId}/${mediaId}/master.${extension}`;
+  }
+
+  /** Job de transcodage d'un média : une seule construction, pour l'enfilement et sa reprise. */
+  buildTranscodeJob(media: Media): TranscodeJobData {
+    const prefix = this.buildMediaPrefix(media.freelanceId, media.id);
+    return {
+      mediaId: media.id,
+      sourceKey: media.sourceKey,
+      outputPrefix: `${prefix}hls/`,
+      posterKey: `${prefix}poster.jpg`,
+    };
   }
 
   /** Préfixe couvrant TOUS les objets d'un média (master, poster, segments). */

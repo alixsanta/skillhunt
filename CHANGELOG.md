@@ -63,6 +63,10 @@ Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`]
 - **Les segments vidéo faisaient 10 s au lieu des 4 s prévus** (SH-16b), faute d'images-clés
   forcées. Les pistes de qualité sont désormais découpées aux mêmes instants, condition
   d'une bascule de qualité sans accroc.
+- **Une vidéo restait bloquée si le serveur redémarrait pendant son traitement** (SH-55). La
+  fin du transcodage n'était annoncée qu'une fois ; si personne n'écoutait, elle était perdue.
+  L'état des vidéos en cours est désormais comparé à la file, au démarrage puis toutes les
+  5 minutes. Un traitement jamais mis en file est relancé par le même mécanisme.
 
 ### Sécurité
 
