@@ -42,6 +42,8 @@ Le rattrapage doit passer par la même traduction. À appliquer dès que les deu
 ### Definition of Done (DoD)
 
 - [x] Tests unitaires de chaque cas du tableau, et de l'isolation entre médias.
-- [ ] Issue relue depuis un vrai Redis, sans aucun événement reçu.
-- [ ] Média réellement bloqué par la recette, débloqué au démarrage du correctif.
+- [x] Issue relue depuis un vrai Redis, sans aucun événement reçu.
+- [x] Média réellement bloqué par la recette, passé `READY` 2 s après le démarrage du
+      correctif. Cinq médias de recette datant du worker vide de SH-15, bloqués depuis
+      l'été, sont passés `FAILED` au même démarrage : leur résultat était inexploitable.
 - [ ] CI verte.
