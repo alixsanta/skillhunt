@@ -6,6 +6,12 @@ const DEBIT_AUDIO = 128_000;
 /** Surcoût du conteneur MPEG-TS et des pointes d'encodage. */
 const MARGE_CONTENEUR = 1.1;
 
+/**
+ * Lignes traitées avant de rendre la main. Signer est du calcul pur : sans pause, une vidéo
+ * d'une heure (900 segments) bloquait toute l'API environ une seconde.
+ */
+const LIGNES_PAR_LOT = 50;
+
 /** Une playlist lue en stockage ne ressemble pas à ce que produit le worker. */
 export class InvalidPlaylistError extends Error {}
 
@@ -58,7 +64,13 @@ export async function rewriteVariantPlaylist(
     throw new InvalidPlaylistError(`Balise inattendue : ${baliseUri}`);
   }
 
-  return (
-    await Promise.all(lignes.map((ligne) => (estSegment(ligne) ? sign(ligne) : ligne)))
-  ).join('\n');
+  for (let i = 0; i < lignes.length; i += LIGNES_PAR_LOT) {
+    const lot = lignes.slice(i, i + LIGNES_PAR_LOT);
+    const signees = await Promise.all(
+      lot.map((ligne) => (estSegment(ligne) ? sign(ligne) : ligne)),
+    );
+    lignes.splice(i, lot.length, ...signees);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return lignes.join('\n');
 }

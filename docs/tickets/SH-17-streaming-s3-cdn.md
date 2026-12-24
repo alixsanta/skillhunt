@@ -81,6 +81,17 @@ requêtes anonymes ; sur AWS, un bucket est privé par défaut. À revérifier a
 **Non couvert :** le rôle `ADMIN` n'est vérifié que par les tests automatisés, faute de compte
 administrateur jetable ; la gateway n'a pas été traversée ; aucun navigateur n'a lu la vidéo, le lecteur arrivant avec SH-18b.
 
+## Relecture indépendante
+
+- **Corrigé** : tous les segments étaient signés d'un bloc, ce qui figeait l'API entière
+  (1,1 s mesurée pour une heure de vidéo). La signature se fait par lots : moins de 0,1 s.
+- **Reporté** :
+  - aucun plafond de durée : une vidéo très longue mais légère reste coûteuse à signer ;
+  - poster : si l'image a disparu du stockage, l'API rend un lien mort au lieu d'une 404 ;
+  - playlist : les balises sont filtrées par liste noire (`URI=`), pas par liste blanche ;
+  - Swagger : le 400 (identifiant) et le 500 (playlist refusée) ne sont pas décrits ;
+  - SH-16b : une vidéo verticale de téléphone est transcodée écrasée. À corriger avant SH-18b.
+
 ## Definition of Done (DoD)
 
 - [x] Quatre routes de lecture, documentées Swagger.

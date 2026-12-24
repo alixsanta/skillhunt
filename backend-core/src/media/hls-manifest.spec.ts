@@ -86,6 +86,21 @@ describe('rewriteVariantPlaylist (SH-17)', () => {
     expect(sign).not.toHaveBeenCalled();
   });
 
+  // Signer est du calcul pur : des centaines de segments signés d'un bloc figeraient l'API
+  // entière (auth, recherche, chat), pas seulement la requête du spectateur.
+  it('rend la main aux autres requêtes pendant la signature d\'une longue vidéo', async () => {
+    const segments = Array.from({ length: 60 }, (_, i) => `720p/seg-${String(i).padStart(5, '0')}.ts`);
+    const ordre: string[] = [];
+    setImmediate(() => ordre.push('autre requête'));
+
+    const out = await rewriteVariantPlaylist(`#EXTM3U\n${segments.join('\n')}\n`, '720p', signer);
+    ordre.push('playlist rendue');
+
+    expect(ordre).toEqual(['autre requête', 'playlist rendue']);
+    // Découper en lots ne doit ni perdre, ni dupliquer, ni déplacer un segment.
+    expect(out).toBe(`#EXTM3U\n${segments.map((s) => `https://s3/${s}?sig=1`).join('\n')}\n`);
+  });
+
   it('refuse une playlist sans aucun segment', async () => {
     await expect(
       rewriteVariantPlaylist('#EXTM3U\n#EXT-X-ENDLIST\n', '720p', signer),
