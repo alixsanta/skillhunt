@@ -533,7 +533,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Supprimer un de ses médias
+         * @description Supprime la ligne ET tous les objets du média (master, poster, pistes HLS). Libère une place du quota. Refusé tant que le transcodage est réellement en cours.
+         */
+        delete: operations["MediaController_remove"];
         options?: never;
         head?: never;
         /** Modifier le titre ou la description de son média */
@@ -2138,6 +2142,61 @@ export interface operations {
             };
             /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Média supprimé, stockage purgé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token JWT manquant, invalide ou expiré (401) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Média introuvable ou appartenant à un autre compte. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Transcodage en cours : réessayer dans quelques instants. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description File de transcodage indisponible. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

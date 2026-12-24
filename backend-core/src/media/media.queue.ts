@@ -25,6 +25,13 @@ export interface TranscodeJobResult {
   renditions: MediaRendition[];
 }
 
+/** Issue réelle d'un transcodage, telle que la file la connaît (SH-55). */
+export type TranscodeOutcome =
+  | { state: 'completed'; result: unknown }
+  | { state: 'failed'; reason: string }
+  | { state: 'pending' }
+  | { state: 'missing' };
+
 /**
  * Producteur BullMQ du monolithe (SH-16a).
  *
@@ -64,6 +71,23 @@ export class MediaQueue implements OnModuleDestroy {
     this.events = new QueueEvents(MEDIA_QUEUE_NAME, { connection: this.eventsConnection });
   }
 
+  /** Lit dans la file l'issue du job d'un média, sans dépendre des événements (SH-55). */
+  async getTranscodeOutcome(mediaId: string): Promise<TranscodeOutcome> {
+    const job = await this.queue.getJob(mediaId);
+    if (!job) {
+      return { state: 'missing' };
+    }
+    const state = await job.getState();
+    if (state === 'completed') {
+      return { state, result: job.returnvalue };
+    }
+    if (state === 'failed') {
+      return { state, reason: job.failedReason || 'Échec du transcodage' };
+    }
+    // En attente, différé entre deux tentatives, ou en cours chez un worker.
+    return { state: 'pending' };
+  }
+
   /**
    * Enfile un transcodage.
    *
@@ -85,6 +109,46 @@ export class MediaQueue implements OnModuleDestroy {
       });
     } catch (err) {
       this.logger.error(`Échec d'enfilement du transcodage : ${(err as Error).message}`);
+      throw new ServiceUnavailableException(
+        'Le service de transcodage est momentanément indisponible. Réessayez dans quelques instants.',
+      );
+    }
+  }
+
+  /**
+   * Libère le job d'un média avant sa suppression (SH-54).
+   *
+   * @returns `true` si plus rien ne s'oppose à la suppression — aucun job, ou un job
+   *   retiré parce qu'il attendait ou était déjà terminé ; `false` si le job est EN
+   *   COURS d'exécution chez un worker.
+   *
+   * Le refus porte sur l'état RÉEL du job et non sur le statut en base : supprimer sous
+   * les pieds d'un worker en plein encodage le laisserait redéposer ses sorties après la
+   * purge, donc du stockage orphelin. À l'inverse, un média dont le job est terminé reste
+   * supprimable même si son statut n'a jamais été mis à jour.
+   *
+   * **503 explicite** si Redis est indisponible, comme à l'enfilement : sans la file, on
+   * ne sait pas si un worker est à l'œuvre, et supposer que non serait le pari risqué.
+   */
+  async releaseTranscode(mediaId: string): Promise<boolean> {
+    try {
+      const job = await this.queue.getJob(mediaId);
+      if (!job) {
+        return true;
+      }
+      if ((await job.getState()) === 'active') {
+        return false;
+      }
+      try {
+        await job.remove();
+        return true;
+      } catch {
+        // Course perdue : le job est passé actif entre la lecture de son état et son
+        // retrait — BullMQ refuse alors de retirer un job verrouillé par un worker.
+        return false;
+      }
+    } catch (err) {
+      this.logger.error(`Échec de libération du transcodage : ${(err as Error).message}`);
       throw new ServiceUnavailableException(
         'Le service de transcodage est momentanément indisponible. Réessayez dans quelques instants.',
       );
