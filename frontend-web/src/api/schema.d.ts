@@ -523,6 +523,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/freelance/{freelanceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les vidéos prêtes d'un freelance (Recruteur, Admin)
+         * @description Seules les vidéos READY sont rendues : ce filtre n'est pas paramétrable.
+         */
+        get: operations["MediaController_getFreelanceMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{id}/master.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Manifeste HLS maître d'une vidéo prête
+         * @description Liste les qualités disponibles, en adresses relatives à cette route.
+         */
+        get: operations["MediaController_getMasterManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{id}/{rendition}.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Playlist HLS d'une qualité, segments en URLs signées
+         * @description Chaque segment est une URL signée de courte durée, lue directement sur le stockage. Au-delà de cette durée, redemander la playlist en délivre de nouvelles.
+         */
+        get: operations["MediaController_getVariantPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{id}/poster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** URL signée de l'image d'aperçu d'une vidéo prête */
+        get: operations["MediaController_getPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/{id}": {
         parameters: {
             query?: never;
@@ -587,12 +664,12 @@ export interface components {
              */
             email: string;
             /**
-             * @description Nom d'utilisateur unique
-             * @example MarcusThorne
+             * @description Nom d'affichage (50 caractères max). Lettres, chiffres, espaces, apostrophes, tirets, points et tirets bas ; doit commencer par une lettre ou un chiffre.
+             * @example Marcus Thorne
              */
             username: string;
             /**
-             * @description Mot de passe fort (8 caractères minimum)
+             * @description Mot de passe : 12 caractères minimum, dont au moins une minuscule, une majuscule et un chiffre
              * @example P@ssw0rdSecureDrone2026
              */
             password: string;
@@ -1098,6 +1175,15 @@ export interface components {
             page: number;
             /** @example 20 */
             limit: number;
+        };
+        SignedMediaUrlDto: {
+            /** @description URL GET signée, utilisable sans en-tête d'authentification */
+            url: string;
+            /**
+             * @description Durée de validité de l'URL, en secondes
+             * @example 900
+             */
+            expiresIn: number;
         };
         UpdateMediaDto: {
             title?: string;
@@ -2142,6 +2228,196 @@ export interface operations {
             };
             /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_getFreelanceMedia: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                freelanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste paginée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMediaDto"];
+                };
+            };
+            /** @description Identifiant ou pagination invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token JWT manquant, invalide ou expiré (401) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Profil Freelance introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_getMasterManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Manifeste HLS. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            /** @description Token JWT manquant, invalide ou expiré (401) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vidéo inconnue, non prête ou inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_getVariantPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rendition: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Playlist HLS. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            /** @description Nom de qualité invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token JWT manquant, invalide ou expiré (401) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vidéo ou qualité inconnue, non prête ou inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_getPoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description URL signée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedMediaUrlDto"];
+                };
+            };
+            /** @description Token JWT manquant, invalide ou expiré (401) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle insuffisant ou accès à une ressource d'autrui (403) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vidéo inconnue, non prête ou inaccessible. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

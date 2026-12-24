@@ -15,17 +15,22 @@
 
 1. **Lecteur HLS** — consommation du manifeste réécrit en segments signés (SH-17). Gérer
    l'expiration d'une URL signée pendant la lecture : une vidéo longue survit à la fenêtre
-   de 15 min, donc le lecteur doit savoir re-signer sans interrompre la lecture.
+   de 15 min, donc le lecteur doit savoir re-signer sans interrompre la lecture. Redemander
+   la playlist de la piste (`GET /media/:id/<piste>.m3u8`) rend des URLs neuves. Le jeton
+   d'accès dure lui aussi 15 min : prévoir son renouvellement avant de redemander.
+   L'en-tête `Authorization` va à l'API **seulement**, jamais aux URLs signées de segments :
+   le stockage refuse une requête qui porte deux authentifications. Le HLS natif de Safari
+   ne sait pas envoyer cet en-tête : trancher ici (hls.js, ou repli).
 2. **Visionneuse 360° WebGL** — activée sur `type === 'VIDEO_360'`, drapeau déjà porté par
    l'entité depuis SH-16a et déjà affiché en pastille par `MediaCard`.
-3. **Poster réel** — remplace la vignette dérivée de l'état. Voir `MediaCard.tsx` : le
+3. **Poster réel** — `GET /media/:id/poster` rend `{ url, expiresIn }` ; donner `url` à
+   `<img src>`. Remplace la vignette dérivée de l'état. Voir `MediaCard.tsx` : le
    commentaire y documente l'intérim.
 4. **Section recruteur** — brancher `FreelanceGear.tsx` sur `GET /media/freelance/:id`
    (SH-17). L'emplacement et son état vide sont déjà en place, aucune requête n'est émise
    d'ici là.
-5. **Suppression d'un média** — *habillage uniquement*. La route `DELETE` et la purge du
-   stockage relèvent de **SH-54**, qui traite l'impasse de quota et ne dépend pas de SH-17.
-   Si SH-54 est livré avant, ne garder ici que le bouton et la confirmation.
+
+La suppression d'un média, prévue ici à l'origine, a été livrée par **SH-54**.
 
 ### Dette héritée de SH-18a à traiter ici
 
