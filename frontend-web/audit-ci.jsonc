@@ -17,35 +17,15 @@
   // Une exception sans date de réexamen est une dette silencieuse : interdit.
   // ─────────────────────────────────────────────────────────────────────────────
   "allowlist": [
-    // GHSA-c475-qrg2-pj4r — basic-ftp
-    // « Quadratic-time CPU denial of service in Client.list() »
+    // AUCUNE exception en cours. Les blocs ci-dessous tracent celles qui ont été levées.
+    // ─────────────────────────────────────────────────────────────────────────────
+    // LEVÉE le 2026-12-24 : GHSA-c475-qrg2-pj4r (basic-ftp).
     //
-    // Chaîne : @lhci/cli > lighthouse > puppeteer-core > @puppeteer/browsers
-    //          > proxy-agent > pac-proxy-agent > get-uri > basic-ftp
-    //
-    // ⚠️ `npm audit` compte NEUF paquets vulnérables sur cette chaîne. Il n'y a en
-    // réalité qu'UN SEUL avis : les huit autres entrées ne sont que sa propagation de
-    // parent en parent. Une exception suffit donc, et il serait trompeur d'en ouvrir neuf.
-    //
-    // NON EXPLOITABLE dans cet usage :
-    //   - `@lhci/cli` est une dépendance de DÉVELOPPEMENT, utilisée uniquement par
-    //     l'audit d'accessibilité en CI (SH-27) ;
-    //   - elle ne part JAMAIS en production : le Dockerfile du front construit puis ne
-    //     copie que `dist/` dans l'image finale ;
-    //   - l'avis vise le listage d'un répertoire sur un serveur FTP. `basic-ftp` arrive
-    //     ici via la résolution de proxy de Puppeteer, qui télécharge Chrome en HTTPS
-    //     depuis les serveurs Google. **Aucun code du projet n'ouvre de connexion FTP**,
-    //     et aucune configuration de proxy FTP n'existe dans la CI : le chemin vulnérable
-    //     n'est pas atteignable.
-    //
-    // AUCUN correctif amont : `@lhci/cli` est DÉJÀ en dernière version (0.16.0, montée
-    // dans cette même vague). Le seul remède proposé par npm est de RÉTROGRADER en
-    // 0.13.0, ce qui ferait régresser l'audit d'accessibilité — bloquant sous 90/100.
-    //
-    // Ouverte le : 2026-11-10 (6ᵉ vague de dérive, SH-49)
-    // À réexaminer le : 2027-02-10, ou dès qu'une version corrigée de `basic-ftp` paraît.
-    "GHSA-c475-qrg2-pj4r",
-
+    // Ouverte le 2026-11-10 faute de correctif amont, avec réexamen au 2027-02-10 « ou dès
+    // qu'une version corrigée paraît ». Elle est parue : la montée de `@lhci/cli` en 0.18.0
+    // (7ᵉ vague) amène `basic-ftp` 6.2.7. Elle n'aura jamais été mergée sur
+    // `develop` : la CI était à l'arrêt entre-temps.
+    // ─────────────────────────────────────────────────────────────────────────────
     // ─────────────────────────────────────────────────────────────────────────────
     // LEVÉES le 2026-11-10 : GHSA-jmr9-qjv8-65gv ET GHSA-7pqw-9j4j-h8q3 (extract-zip).
     //
@@ -63,7 +43,6 @@
     // fonctionnement du dispositif : une exception DATÉE finit par être rouverte, et ici
     // c'est la veille elle-même qui l'a rendue superflue.
     // ─────────────────────────────────────────────────────────────────────────────
-
     // ─────────────────────────────────────────────────────────────────────────────
     // NON OUVERTE le 2026-09-23 : GHSA-2883-xcg3-v3hh (js-yaml).
     //
@@ -80,7 +59,6 @@
     // `lighthouserc.json` (voir `@lhci/utils/src/lighthouserc.js`). Le job d'audit
     // d'accessibilité en CI est ce qui le vérifie à chaque exécution.
     // ─────────────────────────────────────────────────────────────────────────────
-
     // ─────────────────────────────────────────────────────────────────────────────
     // LEVÉE le 2026-08-18 : GHSA-qwww-vcr4-c8h2 (react-router).
     //

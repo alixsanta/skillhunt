@@ -35,6 +35,25 @@ Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`]
 
 ### Sécurité
 
+**Résorption de la septième vague de dérive npm** (SH-49)
+
+Six semaines de CI à l'arrêt (compte GitHub verrouillé) ont suffi à en former une nouvelle,
+avant même que la sixième soit mergée. Les deux partent donc ensemble.
+
+- **`mongoose` 9.7.4 → 9.13.6** et **`mongodb` 7.2.0 → 7.9.1** (`critical`) sur
+  `backend-core` : ils portent la **messagerie**. Les avis visent des filtres de
+  nettoyage non appliqués et la redirection de connexion par un enregistrement SRV.
+- **`ws` 8.23** et **`engine.io` 6.6.13** (`high`) : transport du chat temps réel, dénis de
+  service par épuisement mémoire.
+- **`react-router-dom` 7.18.8** (`high`) sur `frontend-web`.
+- `cross-spawn` 7.1 (`critical`, injection de commande sous Windows), `parse5` et
+  `minimatch` : outillage de développement, hors artefact déployé.
+- **`@lhci/cli` 0.18.0** : lève la dernière exception (`basic-ftp`). La liste des
+  exceptions de `frontend-web` est **vide** pour la première fois. Contrepartie : le job
+  d'audit d'accessibilité passe en Node 22, que Lighthouse exige depuis la vague 6.
+
+**Résultat :** `0 critical / 0 high` sur les trois services, sans aucune exception.
+
 **Résorption de la sixième vague de dérive npm — la première à porter des avis `critical`** (SH-49)
 
 Trois `critical` et vingt-huit `high` répartis sur les trois services, après six semaines
