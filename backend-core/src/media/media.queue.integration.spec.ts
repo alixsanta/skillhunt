@@ -1,4 +1,4 @@
-import { Queue, Worker } from 'bullmq';
+import { Queue, UnrecoverableError, Worker } from 'bullmq';
 import IORedis from 'ioredis';
 import { MediaQueue, MEDIA_QUEUE_NAME } from './media.queue';
 
@@ -146,5 +146,43 @@ describeIf('MediaQueue (intégration Redis)', () => {
         await workerConnection.quit();
       }
     });
+  });
+
+  it('retrouve l\'issue des jobs terminés SANS aucun événement (SH-55)', async () => {
+    // Le scénario d'un redéploiement : les jobs se terminent pendant qu'aucun monolithe
+    // n'écoute, puis une NOUVELLE instance démarre et interroge la file.
+    const [reussi, echoue, attente] = ['77', '88', '99'].map((n) => `${n}777777-0000-0000-0000-000000000055`);
+    const data = (mediaId: string) => ({ mediaId, sourceKey: 's', outputPrefix: 'o/', posterKey: 'p' });
+    await mediaQueue.enqueueTranscode(data(reussi));
+    await mediaQueue.enqueueTranscode(data(echoue));
+
+    const workerConnection = new IORedis(url as string, { maxRetriesPerRequest: null });
+    const worker = new Worker(
+      MEDIA_QUEUE_NAME,
+      async (job) => {
+        if (job.id === echoue) throw new UnrecoverableError('Fichier illisible');
+        return { durationSeconds: 12 };
+      },
+      { connection: workerConnection },
+    );
+    const vus = new Set<string | undefined>();
+    await new Promise<void>((resolve) => {
+      const noter = (id?: string) => { if (vus.add(id).has(reussi) && vus.has(echoue)) resolve(); };
+      worker.on('completed', (job) => noter(job.id));
+      worker.on('failed', (job) => noter(job?.id));
+    });
+    await worker.close();
+    await workerConnection.quit();
+    await mediaQueue.enqueueTranscode(data(attente));
+
+    const nouvelle = new MediaQueue();
+    try {
+      expect(await nouvelle.getTranscodeOutcome(reussi)).toEqual({ state: 'completed', result: { durationSeconds: 12 } });
+      expect(await nouvelle.getTranscodeOutcome(echoue)).toEqual({ state: 'failed', reason: 'Fichier illisible' });
+      expect(await nouvelle.getTranscodeOutcome(attente)).toEqual({ state: 'pending' });
+      expect(await nouvelle.getTranscodeOutcome('inconnu')).toEqual({ state: 'missing' });
+    } finally {
+      await nouvelle.onModuleDestroy();
+    }
   });
 });
