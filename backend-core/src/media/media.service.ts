@@ -456,7 +456,7 @@ export class MediaService {
     return Number(process.env.MEDIA_MAX_PER_FREELANCE ?? 20);
   }
 
-  private get signedUrlTtl(): number {
+  get signedUrlTtl(): number {
     return Number(process.env.MEDIA_SIGNED_URL_TTL ?? 900);
   }
 }
