@@ -91,4 +91,4 @@ Scénario : pas de qualité inventée
 - [x] Test d'intégration avec un vrai ffmpeg sur une source pivotée générée (±90°).
 - [x] Contrat avec backend-core vérifié sur la sortie réelle d'une vidéo pivotée.
 - [x] Lint et build.
-- [ ] CI verte.
+- [x] CI verte.
