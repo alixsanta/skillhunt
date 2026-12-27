@@ -1,7 +1,7 @@
 import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describeIfFfmpeg, makeFixture } from '../test/fixture';
+import { describeIfFfmpeg, makeFixture, makeRotatedFixture } from '../test/fixture';
 import { runPipeline, type TranscodeOutcome } from './pipeline';
 import type { MediaStorage } from '../storage/s3';
 
@@ -97,6 +97,17 @@ describeIfFfmpeg('Contrat de transcodage — sortie réelle du worker (SH-16b)',
 
   it('satisfait chaque règle du validateur du monolithe, sur une vidéo plate', async () => {
     const fixture = await makeFixture(dir);
+
+    const resultat = await runPipeline(
+      { storage: fakeStorage(fixture), tmpDir: join(dir, 'work') },
+      JOB,
+    );
+
+    verifieContrat(resultat, PREFIXE_MEDIA);
+  }, 180_000);
+
+  it('satisfait le contrat sur une vidéo tournée à la verticale (SH-56)', async () => {
+    const fixture = await makeRotatedFixture(dir, 90);
 
     const resultat = await runPipeline(
       { storage: fakeStorage(fixture), tmpDir: join(dir, 'work') },

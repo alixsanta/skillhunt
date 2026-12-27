@@ -100,3 +100,85 @@ export async function makeFixture(
   await execFileAsync('ffmpeg', args);
   return chemin;
 }
+
+/**
+ * Fabrique une vidéo PIVOTÉE, comme en produit un téléphone tenu à la verticale (SH-56).
+ *
+ * Les images restent CODÉES en 640x360 ; seule la matrice d'affichage du conteneur
+ * (« Display Matrix ») dit de les tourner. Deux passes sont nécessaires : posée sur une
+ * source ré-encodée, la rotation serait appliquée aux pixels et la métadonnée perdue. La
+ * seconde passe recopie donc le flux tel quel (`-c copy`).
+ *
+ * `-display_rotation` est une option d'ENTRÉE apparue avec ffmpeg 6.0 (CI : 8.0.1).
+ */
+export async function makeRotatedFixture(dir: string, rotation: number): Promise<string> {
+  const source = await makeFixture(dir);
+  const chemin = join(dir, `fixture-rotation${rotation}.mp4`);
+
+  await execFileAsync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-display_rotation',
+    String(rotation),
+    '-i',
+    source,
+    '-c',
+    'copy',
+    chemin,
+  ]);
+  return chemin;
+}
+
+/**
+ * Fabrique une vidéo portant SEULEMENT l'ancien tag `rotate`, sans matrice (SH-56).
+ *
+ * Conteneur Matroska : les muxers mp4 et mov jettent ce tag (vérifié sur ffmpeg 9.0.2).
+ */
+export async function makeRotateTagFixture(dir: string): Promise<string> {
+  const source = await makeFixture(dir);
+  const chemin = join(dir, 'fixture-tag-rotate.mkv');
+
+  await execFileAsync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-i',
+    source,
+    '-c',
+    'copy',
+    '-metadata:s:v:0',
+    'rotate=90',
+    chemin,
+  ]);
+  return chemin;
+}
+
+/** Dimensions et rapport d'aspect des PIXELS d'un fichier image ou vidéo déjà produit. */
+export async function readPixelGeometry(
+  chemin: string,
+): Promise<{ width: number; height: number; sampleAspectRatio: string }> {
+  const { stdout } = await execFileAsync('ffprobe', [
+    '-loglevel',
+    'error',
+    '-print_format',
+    'json',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=width,height,sample_aspect_ratio',
+    chemin,
+  ]);
+  const [flux] = (
+    JSON.parse(stdout) as {
+      streams: { width: number; height: number; sample_aspect_ratio: string }[];
+    }
+  ).streams;
+  return {
+    width: flux.width,
+    height: flux.height,
+    sampleAspectRatio: flux.sample_aspect_ratio,
+  };
+}

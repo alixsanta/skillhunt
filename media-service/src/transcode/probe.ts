@@ -10,6 +10,7 @@ const MESSAGE_ILLISIBLE = "Fichier illisible : ce n'est pas une vidéo exploitab
 /** Sortie utile du sondage. Tout le reste de `ffprobe` est ignoré volontairement. */
 export interface ProbeResult {
   durationSeconds: number;
+  /** Dimensions d'AFFICHAGE, rotation appliquée — pas celles du codage (SH-56). */
   width: number;
   height: number;
   /** Projection équirectangulaire détectée (décision D5 : le rendu reste côté front). */
@@ -23,7 +24,7 @@ export interface FfprobeStream {
   height?: number;
   duration?: string;
   tags?: Record<string, string>;
-  side_data_list?: { side_data_type?: string; projection?: string }[];
+  side_data_list?: { side_data_type?: string; projection?: string; rotation?: number }[];
 }
 
 export interface FfprobeOutput {
@@ -73,6 +74,26 @@ export function detectSpherical(sortie: FfprobeOutput): boolean {
 }
 
 /**
+ * Dimensions de la vidéo telle qu'elle s'AFFICHE. Fonction PURE et exportée (SH-56).
+ *
+ * Un téléphone tenu à la verticale enregistre des images couchées et une matrice qui dit
+ * de les tourner. ffprobe rend les dimensions CODÉES, alors que ffmpeg pivote l'image
+ * AVANT ses filtres : donner les premières à `scale` écrasait la vidéo.
+ *
+ * L'ancien tag `rotate` est ignoré VOLONTAIREMENT. ffmpeg n'applique que la matrice :
+ * échanger les dimensions sur la foi du tag seul provoquerait la déformation à éviter.
+ */
+export function displayDimensions(video: FfprobeStream): { width?: number; height?: number } {
+  const rotation =
+    video.side_data_list?.find((donnee) => donnee.rotation !== undefined)?.rotation ?? 0;
+  const quartDeTour = Math.abs(Math.round(rotation)) % 180 === 90;
+
+  return quartDeTour
+    ? { width: video.height, height: video.width }
+    : { width: video.width, height: video.height };
+}
+
+/**
  * Sonde une vidéo locale.
  *
  * On sonde le FICHIER TÉLÉCHARGÉ et non une URL : le 4K supporte mal les aléas réseau
@@ -108,7 +129,8 @@ export async function probeVideo(filePath: string): Promise<ProbeResult> {
   }
 
   const video = sortie.streams?.find((flux) => flux.codec_type === 'video');
-  if (!video || !video.width || !video.height) {
+  const { width, height } = video ? displayDimensions(video) : {};
+  if (!video || !width || !height) {
     throw new TranscodeError(
       'Fichier sans piste vidéo exploitable.',
       'Aucun flux vidéo, ou dimensions absentes du sondage ffprobe.',
@@ -128,8 +150,8 @@ export async function probeVideo(filePath: string): Promise<ProbeResult> {
 
   return {
     durationSeconds: duree,
-    width: video.width,
-    height: video.height,
+    width,
+    height,
     spherical: detectSpherical(sortie),
   };
 }
