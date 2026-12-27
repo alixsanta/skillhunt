@@ -184,6 +184,11 @@ services:
   media-service:
     image: ghcr.io/alixsanta/skillhunt/media-service:latest
     restart: unless-stopped
+    # Sans cette ligne, Docker tue le worker 10 s après la demande d'arrêt, donc en plein
+    # transcodage dès que la vidéo dépasse quelques secondes. 15 min : ordre de grandeur mesuré
+    # pour 500 Mo filmés au téléphone (SH-57). Un worker au repos s'arrête aussitôt. Pour ne
+    # pas attendre (retour arrière urgent) : `docker compose up -d --timeout 10`.
+    stop_grace_period: 15m
     environment:
       PORT: 3002
       NODE_ENV: production
