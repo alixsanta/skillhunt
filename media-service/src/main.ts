@@ -4,6 +4,7 @@ import { loadConfig, type MediaServiceConfig } from './config';
 import { MediaMetrics } from './metrics';
 import { createHttpServer } from './http/server';
 import {
+  closeWorker,
   createTranscodeWorker,
   type TranscodeJobData,
   type TranscodeJobResult,
@@ -45,7 +46,7 @@ export async function bootstrap(env: NodeJS.ProcessEnv = process.env): Promise<R
   } catch (err) {
     // Le worker est DÉJÀ connecté à Redis à ce stade : le fermer évite de laisser une
     // connexion ouverte derrière un démarrage avorté.
-    await worker.close();
+    await closeWorker(worker);
     throw err;
   }
 
@@ -70,7 +71,7 @@ export async function bootstrap(env: NodeJS.ProcessEnv = process.env): Promise<R
  * BullMQ jusqu'à expiration de son verrou.
  */
 export async function shutdown(running: RunningService): Promise<void> {
-  await running.worker.close();
+  await closeWorker(running.worker);
   await new Promise<void>((resolve) => running.server.close(() => resolve()));
 }
 

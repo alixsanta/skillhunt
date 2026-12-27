@@ -1,7 +1,12 @@
-import { access, copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describeIfFfmpeg, makeFixture } from '../test/fixture';
+import {
+  describeIfFfmpeg,
+  makeFixture,
+  makeRotatedFixture,
+  readPixelGeometry,
+} from '../test/fixture';
 import { runPipeline } from './pipeline';
 import type { MediaStorage } from '../storage/s3';
 
@@ -91,6 +96,47 @@ describeIfFfmpeg('runPipeline (SH-16b)', () => {
 
     expect(resultat.renditions.every((p) => p.height <= 360)).toBe(true);
   }, 180_000);
+
+  it.each([90, -90])(
+    'transcode une vidéo pivotée de %i° SANS la déformer (SH-56)',
+    async (rotation) => {
+      const fixture = await makeRotatedFixture(dir, rotation);
+      const { storage } = fakeStorage(fixture);
+      const depots = join(dir, 'depots');
+      // Le pipeline efface son temporaire : on copie les sorties au moment du dépôt pour
+      // mesurer les PIXELS réellement produits, et pas seulement ce que le résultat annonce.
+      const conserve: MediaStorage = {
+        ...storage,
+        async uploadTree(localDir) {
+          await cp(localDir, join(depots, 'hls'), { recursive: true });
+        },
+        async uploadFile(localPath) {
+          await mkdir(depots, { recursive: true });
+          await copyFile(localPath, join(depots, 'poster.jpg'));
+        },
+      };
+
+      const resultat = await runPipeline({ storage: conserve, tmpDir: join(dir, 'work') }, JOB);
+
+      expect(resultat).toMatchObject({ width: 360, height: 640 });
+      expect(resultat.renditions).toHaveLength(1);
+      expect(resultat.renditions[0]).toMatchObject({ name: '360p', width: 360, height: 640 });
+
+      // Pixels CARRÉS (1:1) : `scale` compense une image écrasée par un rapport de pixel
+      // non carré, donc les dimensions seules ne suffiraient pas à prouver l'absence de
+      // déformation.
+      expect(await readPixelGeometry(join(depots, 'hls', '360p', 'seg-00000.ts'))).toEqual({
+        width: 360,
+        height: 640,
+        sampleAspectRatio: '1:1',
+      });
+      expect(await readPixelGeometry(join(depots, 'poster.jpg'))).toMatchObject({
+        width: 360,
+        height: 640,
+      });
+    },
+    180_000,
+  );
 
   it('déduit video/quicktime d\'un master .mov', async () => {
     // Le monolithe n'accepte que `video/mp4` ou `video/quicktime` : un mimeType deviné

@@ -2,7 +2,7 @@ import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Job } from 'bullmq';
-import { processTranscodeJob, type TranscodeJobData } from './worker';
+import { closeWorker, processTranscodeJob, type TranscodeJobData } from './worker';
 import type { MediaStorage } from '../storage/s3';
 import { MESSAGE_ECHEC_GENERIQUE, TranscodeError } from '../transcode/errors';
 import { describeIfFfmpeg, makeFixture } from '../test/fixture';
@@ -168,4 +168,38 @@ describeIfFfmpeg('processTranscodeJob — erreur brute du dépôt (SH-16b)', () 
     }
     expect(erreur?.detail).toBe(brut);
   }, 180_000);
+});
+
+// Relevé en CI (SH-56) : arrêter le service pendant que BullMQ initialise ses connexions
+// laissait un rejet non géré, donc un process tué au lieu d'un arrêt propre.
+describe('closeWorker (SH-56)', () => {
+  it('attend la fin de l\'initialisation avant de fermer', async () => {
+    let pret: () => void = () => undefined;
+    const close = jest.fn().mockResolvedValue(undefined);
+    const waitUntilReady = () => new Promise<never>((resolve) => (pret = resolve as () => void));
+
+    const fermeture = closeWorker({ waitUntilReady, close }, 10_000);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(close).not.toHaveBeenCalled();
+
+    pret();
+    await fermeture;
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('ferme quand même si Redis ne répond jamais : un SIGTERM ne doit pas rester bloqué', async () => {
+    const close = jest.fn().mockResolvedValue(undefined);
+
+    await closeWorker({ waitUntilReady: () => new Promise<never>(() => undefined), close }, 20);
+
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("ferme quand même si l'initialisation a échoué", async () => {
+    const close = jest.fn().mockResolvedValue(undefined);
+
+    await closeWorker({ waitUntilReady: () => Promise.reject(new Error('Redis absent')), close }, 20);
+
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });

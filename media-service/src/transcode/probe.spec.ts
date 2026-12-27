@@ -1,8 +1,19 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describeIfFfmpeg, makeFixture } from '../test/fixture';
-import { detectSpherical, probeVideo, type FfprobeOutput } from './probe';
+import {
+  describeIfFfmpeg,
+  makeFixture,
+  makeRotatedFixture,
+  makeRotateTagFixture,
+} from '../test/fixture';
+import {
+  detectSpherical,
+  displayDimensions,
+  probeVideo,
+  type FfprobeOutput,
+  type FfprobeStream,
+} from './probe';
 import { TranscodeError } from './errors';
 
 // ── Détection 360° : fonction PURE, donc testable sur les charges du TERRAIN ──────────
@@ -74,6 +85,44 @@ describe('detectSpherical (SH-16b)', () => {
   });
 });
 
+// ── Rotation : fonction PURE. ffmpeg pivote l'image AVANT ses filtres, donc les dimensions
+// utiles sont celles de l'affichage, pas celles du codage (SH-56). ────────────────────────
+describe('displayDimensions (SH-56)', () => {
+  function flux(rotation?: number): FfprobeStream {
+    return {
+      codec_type: 'video',
+      width: 1280,
+      height: 720,
+      side_data_list:
+        rotation === undefined ? [] : [{ side_data_type: 'Display Matrix', rotation }],
+    };
+  }
+
+  it.each([90, -90, 270, -270])('échange largeur et hauteur pour une rotation de %i°', (angle) => {
+    expect(displayDimensions(flux(angle))).toEqual({ width: 720, height: 1280 });
+  });
+
+  it.each([undefined, 0, 180, -180, 45])(
+    'garde les dimensions codées pour une rotation de %s',
+    (angle) => {
+      // 45° : ffmpeg tourne l'image DANS son cadre, sans en changer les dimensions.
+      expect(displayDimensions(flux(angle))).toEqual({ width: 1280, height: 720 });
+    },
+  );
+
+  it('trouve la matrice même derrière une autre donnée annexe', () => {
+    expect(
+      displayDimensions({
+        ...flux(),
+        side_data_list: [
+          { side_data_type: 'DOVI configuration record' },
+          { side_data_type: 'Display Matrix', rotation: -90 },
+        ],
+      }),
+    ).toEqual({ width: 720, height: 1280 });
+  });
+});
+
 // ── Sondage réel : exige ffprobe ─────────────────────────────────────────────────────
 describeIfFfmpeg('probeVideo (SH-16b)', () => {
   let dir: string;
@@ -108,6 +157,19 @@ describeIfFfmpeg('probeVideo (SH-16b)', () => {
     const chemin = await makeFixture(dir, { spherical: true });
 
     expect((await probeVideo(chemin)).spherical).toBe(true);
+  }, 60_000);
+
+  it("rend les dimensions d'AFFICHAGE d'une vidéo tournée au téléphone (SH-56)", async () => {
+    const chemin = await makeRotatedFixture(dir, 90);
+
+    expect(await probeVideo(chemin)).toMatchObject({ width: 360, height: 640 });
+  }, 60_000);
+
+  it("ignore l'ancien tag `rotate` seul : ffmpeg ne pivote pas l'image dans ce cas (SH-56)", async () => {
+    // Échanger les dimensions ici CRÉERAIT la déformation que la rotation provoquait.
+    const chemin = await makeRotateTagFixture(dir);
+
+    expect(await probeVideo(chemin)).toMatchObject({ width: 640, height: 360 });
   }, 60_000);
 
   it("échoue explicitement sur un fichier qui n'est pas une vidéo", async () => {

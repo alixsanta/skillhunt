@@ -34,6 +34,38 @@ describe('selectLadder (SH-16b)', () => {
     expect(ladder.find((r) => r.name === '720p')).toMatchObject({ width: 960, height: 720 });
   });
 
+  // Une vidéo verticale se nomme par son PETIT côté : 720x1280 est du 720p, pas du 1280p.
+  // Raisonner sur la hauteur lui donnait une piste 1080p inventée (SH-56).
+  it("traite une source verticale 720x1280 comme du 720p, sans piste 1080p", () => {
+    const ladder = selectLadder(720, 1280);
+
+    expect(ladder.map(({ name, width, height }) => ({ name, width, height }))).toEqual([
+      { name: '360p', width: 360, height: 640 },
+      { name: '720p', width: 720, height: 1280 },
+    ]);
+  });
+
+  it('nomme une petite source verticale par son petit côté', () => {
+    const ladder = selectLadder(240, 320);
+
+    expect(ladder).toHaveLength(1);
+    expect(ladder[0]).toMatchObject({ name: '240p', width: 240, height: 320 });
+  });
+
+  it.each([
+    [1920, 1080],
+    [1080, 1920],
+    [2160, 3840],
+    [320, 240],
+    [240, 320],
+    [100, 12000],
+  ])('garde des noms au format attendu par la route de lecture (%ix%i)', (w, h) => {
+    // `ParseRenditionPipe` (backend-core, SH-17) refuse tout le reste.
+    for (const rendition of selectLadder(w, h)) {
+      expect(rendition.name).toMatch(/^\d{1,4}p$/);
+    }
+  });
+
   // libx264 en yuv420p REFUSE les dimensions impaires, et l'échec tomberait APRÈS le
   // téléchargement du master — au pire moment. Les deux cas ci-dessous sont choisis
   // pour produire réellement un arrondi impair sans le garde-fou : une première

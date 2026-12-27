@@ -18,14 +18,15 @@ export interface RenditionSpec {
 /**
  * Paliers cibles, du plus léger au plus lourd.
  *
- * La HAUTEUR est le critère de sélection, pas la largeur : c'est elle qui nomme les
- * définitions par convention (« 720p »), et elle reste comparable entre un 16:9 et un
- * 4:3 — ce qu'une largeur ne permettrait pas.
+ * Le PETIT CÔTÉ est le critère de sélection : la hauteur d'une vidéo horizontale, la
+ * largeur d'une vidéo verticale. C'est lui qui nomme les définitions par convention
+ * (« 720p »), et il reste comparable entre un 16:9 et un 4:3. Raisonner sur la seule
+ * hauteur faisait passer un 720x1280 pour une source plus haute que du 1080p (SH-56).
  */
-const RUNGS: readonly { name: string; height: number; bandwidth: number }[] = [
-  { name: '360p', height: 360, bandwidth: 800_000 },
-  { name: '720p', height: 720, bandwidth: 2_800_000 },
-  { name: '1080p', height: 1080, bandwidth: 5_000_000 },
+const RUNGS: readonly { name: string; shortSide: number; bandwidth: number }[] = [
+  { name: '360p', shortSide: 360, bandwidth: 800_000 },
+  { name: '720p', shortSide: 720, bandwidth: 2_800_000 },
+  { name: '1080p', shortSide: 1080, bandwidth: 5_000_000 },
 ];
 
 /** Débit de repli pour une source sous le premier palier, proportionné à sa surface. */
@@ -51,8 +52,10 @@ function toEvenDimension(value: number): number {
  *  2. **au moins une piste** — une source minuscule est rendue à sa définition native,
  *     sans quoi `renditions` serait vide et le monolithe rejetterait tout le résultat.
  *
- * La largeur est DÉRIVÉE du rapport d'aspect de la source, jamais reprise du palier :
+ * Le grand côté est DÉRIVÉ du rapport d'aspect de la source, jamais repris du palier :
  * une source 4:3 ramenée à la largeur d'un palier 16:9 serait étirée.
+ *
+ * Les dimensions attendues sont celles d'AFFICHAGE (cf. `displayDimensions`).
  */
 export function selectLadder(sourceWidth: number, sourceHeight: number): RenditionSpec[] {
   if (
@@ -66,10 +69,11 @@ export function selectLadder(sourceWidth: number, sourceHeight: number): Renditi
     );
   }
 
-  const selected = RUNGS.filter((rung) => rung.height <= sourceHeight).map((rung) => ({
+  const sourceShortSide = Math.min(sourceWidth, sourceHeight);
+  const selected = RUNGS.filter((rung) => rung.shortSide <= sourceShortSide).map((rung) => ({
     name: rung.name,
-    width: toEvenDimension((sourceWidth * rung.height) / sourceHeight),
-    height: toEvenDimension(rung.height),
+    width: toEvenDimension((sourceWidth * rung.shortSide) / sourceShortSide),
+    height: toEvenDimension((sourceHeight * rung.shortSide) / sourceShortSide),
     bandwidth: rung.bandwidth,
   }));
 
@@ -83,7 +87,7 @@ export function selectLadder(sourceWidth: number, sourceHeight: number): Renditi
   const height = toEvenDimension(sourceHeight);
   return [
     {
-      name: `${height}p`,
+      name: `${Math.min(width, height)}p`,
       width,
       height,
       bandwidth: Math.max(1, Math.round(width * height * FALLBACK_BITS_PER_PIXEL)),
