@@ -40,6 +40,17 @@ déformation que ce ticket corrige. Un test fige ce choix.
   positifs, aucune règle ne suppose une vidéo horizontale. Rien à modifier.
 - **Noms de piste** : toujours au format `^\d{1,4}p$` exigé par la route de lecture (SH-17).
 
+### Défaut annexe révélé par la CI
+
+La CI de ce ticket a échoué sur un `write EPIPE` sans rapport avec la rotation. Un worker arrêté
+pendant que BullMQ initialise ses connexions laissait un **rejet non géré** : `close()` retire les
+écouteurs d'erreur avant la fin de l'initialisation. Défaut présent depuis SH-15, et réel en
+production : un SIGTERM reçu juste après le démarrage tuait le process au lieu de l'arrêter.
+
+`closeWorker` attend désormais que les connexions soient prêtes, 2 s au plus pour que l'arrêt
+aboutisse même si Redis est en panne. Mesuré sous Linux sur des démarrages suivis d'un arrêt
+immédiat : 23 rejets sur 106 essais avant, 0 sur 248 après.
+
 ### Hors périmètre
 
 Les vidéos pivotées **déjà transcodées** restent déformées : leur master est conservé, mais

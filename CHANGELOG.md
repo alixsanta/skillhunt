@@ -79,6 +79,8 @@ Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`]
 - **Une vidéo filmée au téléphone tenu à la verticale sortait écrasée** (SH-56). La rotation
   enregistrée par l'appareil est désormais prise en compte, et la qualité d'une vidéo verticale
   se mesure sur son petit côté : une 720x1280 est traitée comme du 720p.
+- **Le service de transcodage pouvait mal s'arrêter juste après son démarrage** (SH-56). Il
+  attend maintenant que sa connexion à la file soit établie avant de la fermer.
 
 ### Sécurité
 

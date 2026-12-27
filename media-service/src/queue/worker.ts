@@ -163,3 +163,29 @@ export function createTranscodeWorker(
 
   return worker;
 }
+
+/** Attente maximale de l'initialisation avant fermeture, sous les 10 s de grâce de Docker. */
+const DELAI_INITIALISATION_MS = 2_000;
+
+/**
+ * Ferme le worker sans le couper PENDANT son initialisation (SH-56).
+ *
+ * `close()` retire les écouteurs `error` de BullMQ. Si la connexion était encore en train de
+ * s'établir, son échec n'a alors plus de destinataire et devient un rejet non géré, qui tue
+ * le process au lieu de l'arrêter. On attend donc qu'elle soit prête, mais pas indéfiniment :
+ * si Redis est en panne, elle ne le sera jamais et l'arrêt doit aboutir quand même.
+ */
+export async function closeWorker(
+  worker: Pick<Worker, 'waitUntilReady' | 'close'>,
+  delaiMs = DELAI_INITIALISATION_MS,
+): Promise<void> {
+  let minuteur: NodeJS.Timeout | undefined;
+  const delai = new Promise<void>((resolve) => {
+    minuteur = setTimeout(resolve, delaiMs);
+  });
+  // Un échec d'initialisation est déjà journalisé par l'écouteur `error` du worker.
+  await Promise.race([worker.waitUntilReady().catch(() => undefined), delai]);
+  clearTimeout(minuteur);
+
+  await worker.close();
+}
