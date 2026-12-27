@@ -17,6 +17,16 @@ export interface ProbeResult {
   spherical: boolean;
 }
 
+/** Donnée annexe d'un flux (matrice d'affichage, projection 360°…). */
+export interface FfprobeSideData {
+  side_data_type?: string;
+  projection?: string;
+  /** Angle TRONQUÉ à l'entier par ffprobe : 89,7° y devient 89. */
+  rotation?: number;
+  /** Matrice d'affichage en texte, une ligne `00000000: a b u` par rangée. */
+  displaymatrix?: string;
+}
+
 /** Sous-ensemble typé de la sortie JSON de ffprobe. Le reste n'est pas décrit. */
 export interface FfprobeStream {
   codec_type?: string;
@@ -24,7 +34,7 @@ export interface FfprobeStream {
   height?: number;
   duration?: string;
   tags?: Record<string, string>;
-  side_data_list?: { side_data_type?: string; projection?: string; rotation?: number }[];
+  side_data_list?: FfprobeSideData[];
 }
 
 export interface FfprobeOutput {
@@ -74,21 +84,42 @@ export function detectSpherical(sortie: FfprobeOutput): boolean {
 }
 
 /**
+ * Angle réel d'une matrice d'affichage, en degrés. Même calcul que ffmpeg
+ * (`av_display_rotation_get`), qui normalise chaque colonne avant de prendre l'angle.
+ *
+ * @returns `undefined` si la matrice est absente ou illisible.
+ */
+function readMatrixAngle(displaymatrix: string | undefined): number | undefined {
+  const rows = [...(displaymatrix ?? '').matchAll(/^\d+:\s+(-?\d+)\s+(-?\d+)\s+-?\d+\s*$/gm)];
+  if (rows.length < 2) {
+    return undefined;
+  }
+  const [a, b] = [Number(rows[0][1]), Number(rows[0][2])];
+  const [c, d] = [Number(rows[1][1]), Number(rows[1][2])];
+
+  return (-Math.atan2(b / Math.hypot(b, d), a / Math.hypot(a, c)) * 180) / Math.PI;
+}
+
+/**
  * Dimensions de la vidéo telle qu'elle s'AFFICHE. Fonction PURE et exportée (SH-56).
  *
  * Un téléphone tenu à la verticale enregistre des images couchées et une matrice qui dit
  * de les tourner. ffprobe rend les dimensions CODÉES, alors que ffmpeg pivote l'image
  * AVANT ses filtres : donner les premières à `scale` écrasait la vidéo.
  *
+ * L'angle se lit dans la MATRICE : ffmpeg arrondit l'angle réel au degré, alors que ffprobe
+ * le tronque. Se fier à ce dernier écrasait encore une vidéo à 89,7° ou à 90,7°.
+ *
  * L'ancien tag `rotate` est ignoré VOLONTAIREMENT. ffmpeg n'applique que la matrice :
  * échanger les dimensions sur la foi du tag seul provoquerait la déformation à éviter.
  */
 export function displayDimensions(video: FfprobeStream): { width?: number; height?: number } {
-  const rotation =
-    video.side_data_list?.find((donnee) => donnee.rotation !== undefined)?.rotation ?? 0;
-  const quartDeTour = Math.abs(Math.round(rotation)) % 180 === 90;
+  const matrix = video.side_data_list?.find((donnee) => donnee.rotation !== undefined);
+  const angle = readMatrixAngle(matrix?.displaymatrix) ?? matrix?.rotation ?? 0;
+  // Valeur absolue AVANT l'arrondi : `Math.round(-89.5)` rend -89, là où ffmpeg rend -90.
+  const isQuarterTurn = Math.round(Math.abs(angle)) % 180 === 90;
 
-  return quartDeTour
+  return isQuarterTurn
     ? { width: video.height, height: video.width }
     : { width: video.width, height: video.height };
 }

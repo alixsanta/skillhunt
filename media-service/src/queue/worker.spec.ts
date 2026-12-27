@@ -173,12 +173,14 @@ describeIfFfmpeg('processTranscodeJob — erreur brute du dépôt (SH-16b)', () 
 // Relevé en CI (SH-56) : arrêter le service pendant que BullMQ initialise ses connexions
 // laissait un rejet non géré, donc un process tué au lieu d'un arrêt propre.
 describe('closeWorker (SH-56)', () => {
+  const pause = jest.fn().mockResolvedValue(undefined);
+
   it('attend la fin de l\'initialisation avant de fermer', async () => {
     let pret: () => void = () => undefined;
     const close = jest.fn().mockResolvedValue(undefined);
     const waitUntilReady = () => new Promise<never>((resolve) => (pret = resolve as () => void));
 
-    const fermeture = closeWorker({ waitUntilReady, close }, 10_000);
+    const fermeture = closeWorker({ pause, waitUntilReady, close }, 10_000);
     await new Promise((resolve) => setImmediate(resolve));
     expect(close).not.toHaveBeenCalled();
 
@@ -190,7 +192,7 @@ describe('closeWorker (SH-56)', () => {
   it('ferme quand même si Redis ne répond jamais : un SIGTERM ne doit pas rester bloqué', async () => {
     const close = jest.fn().mockResolvedValue(undefined);
 
-    await closeWorker({ waitUntilReady: () => new Promise<never>(() => undefined), close }, 20);
+    await closeWorker({ pause, waitUntilReady: () => new Promise<never>(() => undefined), close }, 20);
 
     expect(close).toHaveBeenCalledTimes(1);
   });
@@ -198,7 +200,7 @@ describe('closeWorker (SH-56)', () => {
   it("ferme quand même si l'initialisation a échoué", async () => {
     const close = jest.fn().mockResolvedValue(undefined);
 
-    await closeWorker({ waitUntilReady: () => Promise.reject(new Error('Redis absent')), close }, 20);
+    await closeWorker({ pause, waitUntilReady: () => Promise.reject(new Error('Redis absent')), close }, 20);
 
     expect(close).toHaveBeenCalledTimes(1);
   });

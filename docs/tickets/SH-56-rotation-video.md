@@ -51,6 +51,20 @@ production : un SIGTERM reçu juste après le démarrage tuait le process au lie
 aboutisse même si Redis est en panne. Mesuré sous Linux sur des démarrages suivis d'un arrêt
 immédiat : 23 rejets sur 106 essais avant, 0 sur 248 après.
 
+### Défauts relevés à la relecture, après fusion
+
+La relecture de la PR n° 110 a trouvé deux défauts introduits, ou laissés en partie, par la
+première correction.
+
+- **L'arrêt prenait un job en attente.** Attendre la fin de l'initialisation laissait le worker
+  démarrer pour de bon : il prenait un job en file, et l'arrêt attendait tout son transcodage,
+  au-delà des 10 s de grâce de Docker. Job pris 12 fois sur 12, contre 0 avant SH-56.
+  `closeWorker` met désormais le worker en pause **avant** d'attendre.
+- **Un angle proche de 90° donnait encore une vidéo écrasée.** ffmpeg arrondit l'angle au degré,
+  ffprobe le tronque : à 89,7° et à 90,7°, les deux ne choisissaient pas la même orientation.
+  L'angle se lit maintenant dans la matrice d'affichage, avec le calcul de ffmpeg. Le test
+  compare le sondage à une image réellement décodée, pour sept angles.
+
 ### Hors périmètre
 
 Les vidéos pivotées **déjà transcodées** restent déformées : leur master est conservé, mais
