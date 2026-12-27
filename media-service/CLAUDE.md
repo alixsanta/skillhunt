@@ -17,7 +17,8 @@ vérité métier reste dans `backend-core` (design EP04, décision D7).
     ├── metrics.ts       # registre prom-client DÉDIÉ (jamais le registre global)
     ├── http/server.ts   # /health + /metrics, sans framework
     ├── queue/worker.ts  # Worker BullMQ + contrat de job typé
-    └── main.ts          # bootstrap() / shutdown() + garde require.main
+    ├── service.ts       # bootstrap() / shutdown()
+    └── main.ts          # point d'entrée : signaux d'arrêt posés AVANT tout chargement (SH-57)
 
 ## Conventions
 

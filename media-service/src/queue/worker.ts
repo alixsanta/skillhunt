@@ -164,7 +164,7 @@ export function createTranscodeWorker(
   return worker;
 }
 
-/** Attente maximale de l'initialisation avant fermeture, sous les 10 s de grâce de Docker. */
+/** Attente maximale de l'initialisation avant fermeture, sous les 10 s de grâce par défaut de Docker. */
 const DELAI_INITIALISATION_MS = 2_000;
 
 /**

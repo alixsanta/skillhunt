@@ -17,7 +17,8 @@ FROM node:20-alpine
 ENV NODE_ENV=production
 # ffmpeg fournit `ffmpeg` ET `ffprobe` : c'est la raison d'être de ce service (SH-16).
 # Installé dans l'étage d'EXÉCUTION uniquement — l'étage de build n'en fait rien.
-RUN apk add --no-cache ffmpeg
+# `tini` : init minimal, voir ENTRYPOINT.
+RUN apk add --no-cache ffmpeg tini
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
@@ -31,4 +32,9 @@ EXPOSE 3002
 # en IPv6 ::1 qui avait rendu deux conteneurs « unhealthy » en production (AN-01, SH-49).
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
   CMD wget -qO /dev/null http://127.0.0.1:3002/health || exit 1
+# `tini` est le process 1, pas Node (SH-57). Linux IGNORE un SIGTERM envoyé à un process 1 qui
+# n'a pas de gestionnaire, et Node met 125 à 400 ms à exécuter sa première ligne : un arrêt
+# demandé dans cette fenêtre était perdu. Derrière tini, il termine Node aussitôt.
+# `-e 143` : cette fin-là (128 + SIGTERM) est un arrêt normal, rien n'avait démarré.
+ENTRYPOINT ["/sbin/tini", "-e", "143", "--"]
 CMD ["node", "dist/main.js"]
