@@ -174,11 +174,17 @@ const DELAI_INITIALISATION_MS = 2_000;
  * s'établir, son échec n'a alors plus de destinataire et devient un rejet non géré, qui tue
  * le process au lieu de l'arrêter. On attend donc qu'elle soit prête, mais pas indéfiniment :
  * si Redis est en panne, elle ne le sera jamais et l'arrêt doit aboutir quand même.
+ *
+ * La pause vient AVANT l'attente : sans elle, le worker finissait de démarrer, prenait un job
+ * en file, et l'arrêt attendait tout son transcodage. `true` : ne pas attendre ici le job
+ * déjà en cours, `close()` s'en charge.
  */
 export async function closeWorker(
-  worker: Pick<Worker, 'waitUntilReady' | 'close'>,
+  worker: Pick<Worker, 'pause' | 'waitUntilReady' | 'close'>,
   delaiMs = DELAI_INITIALISATION_MS,
 ): Promise<void> {
+  await worker.pause(true);
+
   let minuteur: NodeJS.Timeout | undefined;
   const delai = new Promise<void>((resolve) => {
     minuteur = setTimeout(resolve, delaiMs);

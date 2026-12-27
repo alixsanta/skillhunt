@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
-import { createTranscodeWorker, type TranscodeJobData, type TranscodeJobResult } from './worker';
+import {
+  closeWorker,
+  createTranscodeWorker,
+  type TranscodeJobData,
+  type TranscodeJobResult,
+} from './worker';
 import { MediaMetrics } from '../metrics';
 import type { MediaServiceConfig } from '../config';
 import type { MediaStorage } from '../storage/s3';
@@ -139,4 +144,77 @@ describeIf('worker de transcodage (intégration Redis + ffmpeg)', () => {
     expect(observe.raison).toBe('Le fichier déposé est introuvable en stockage.');
     expect(deposes).toEqual([]);
   }, 45_000);
+});
+
+// Redis seul suffit : le stockage substitué ne laisse jamais le pipeline atteindre ffmpeg.
+(url ? describe : describe.skip)('closeWorker sur une vraie file (SH-56)', () => {
+  const CLOSE_QUEUE_NAME = 'media-transcode-close-test';
+  let connection: IORedis;
+  let queue: Queue<TranscodeJobData>;
+
+  beforeAll(() => {
+    connection = new IORedis(url as string, { maxRetriesPerRequest: null });
+    queue = new Queue<TranscodeJobData>(CLOSE_QUEUE_NAME, { connection });
+  });
+
+  afterEach(async () => {
+    await queue.obliterate({ force: true });
+  });
+
+  afterAll(async () => {
+    await queue.close();
+    await connection.quit();
+  });
+
+  function createWorker(download: () => Promise<void>) {
+    return createTranscodeWorker(
+      {
+        port: 0,
+        redisUrl: url as string,
+        queueName: CLOSE_QUEUE_NAME,
+        concurrency: 1,
+        tmpDir: join(tmpdir(), 'sh-worker-close'),
+        s3: { bucket: 'jamais-atteint', region: 'eu-west-3' },
+      },
+      new MediaMetrics(),
+      {
+        storage: {
+          download,
+          uploadTree: () => Promise.resolve(),
+          uploadFile: () => Promise.resolve(),
+        },
+      },
+    );
+  }
+
+  it("ne prend pas un job en attente quand l'arrêt tombe pendant le démarrage", async () => {
+    // Un job pris ici serait transcodé en entier avant l'arrêt : au-delà des 10 s de grâce,
+    // Docker tuerait le process en plein milieu et laisserait le job bloqué.
+    const job = await queue.add('transcode', JOB);
+    const download = jest.fn().mockRejectedValue(new Error('ne devrait pas être appelé'));
+
+    await closeWorker(createWorker(download));
+
+    expect(download).not.toHaveBeenCalled();
+    expect(await job.getState()).toBe('waiting');
+  }, 20_000);
+
+  it('attend la fin du job déjà en cours', async () => {
+    let started: () => void = () => undefined;
+    const jobStarted = new Promise<void>((resolve) => (started = resolve));
+    let finished = false;
+    const worker = createWorker(async () => {
+      started();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      finished = true;
+      throw new Error('fin du faux téléchargement');
+    });
+    const job = await queue.add('transcode', JOB);
+    await jobStarted;
+
+    await closeWorker(worker);
+
+    expect(finished).toBe(true);
+    expect(await job.getState()).toBe('failed');
+  }, 20_000);
 });

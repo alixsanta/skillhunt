@@ -6,7 +6,9 @@ import {
   makeFixture,
   makeRotatedFixture,
   makeRotateTagFixture,
+  readPixelGeometry,
 } from '../test/fixture';
+import { extractPoster } from './encode';
 import {
   detectSpherical,
   displayDimensions,
@@ -110,6 +112,38 @@ describe('displayDimensions (SH-56)', () => {
     },
   );
 
+  // ffprobe TRONQUE `rotation` à l'entier, alors que ffmpeg arrondit l'angle réel : seule la
+  // matrice permet de décider comme lui. Valeurs relevées sur de vrais fichiers.
+  it.each([
+    { angle: 89.7, truncated: 89, a: 343, b: 65535, expected: { width: 720, height: 1280 } },
+    { angle: 90.3, truncated: 90, a: -343, b: 65535, expected: { width: 720, height: 1280 } },
+    { angle: 89.3, truncated: 89, a: 800, b: 65531, expected: { width: 1280, height: 720 } },
+    { angle: 90.7, truncated: 90, a: -800, b: 65531, expected: { width: 1280, height: 720 } },
+  ])('se fie à la matrice et non à l\'angle tronqué ($angle°)', ({ truncated, a, b, expected }) => {
+    const displaymatrix =
+      `\n00000000:  ${a}  ${-b}  0\n00000001:  ${b}  ${a}  0\n00000002:  0  0  1073741824\n`;
+
+    expect(
+      displayDimensions({
+        ...flux(),
+        side_data_list: [
+          { side_data_type: 'Display Matrix', displaymatrix, rotation: truncated },
+        ],
+      }),
+    ).toEqual(expected);
+  });
+
+  it("se rabat sur l'angle quand la matrice est illisible", () => {
+    expect(
+      displayDimensions({
+        ...flux(),
+        side_data_list: [
+          { side_data_type: 'Display Matrix', displaymatrix: 'illisible', rotation: 90 },
+        ],
+      }),
+    ).toEqual({ width: 720, height: 1280 });
+  });
+
   it('trouve la matrice même derrière une autre donnée annexe', () => {
     expect(
       displayDimensions({
@@ -164,6 +198,21 @@ describeIfFfmpeg('probeVideo (SH-16b)', () => {
 
     expect(await probeVideo(chemin)).toMatchObject({ width: 360, height: 640 });
   }, 60_000);
+
+  // Le juge est l'image que ffmpeg DÉCODE réellement, pas une valeur recopiée ici : si une
+  // version future change sa tolérance, ce test le dira.
+  it.each([89.3, 89.7, 90.3, 90.7, -89.7, -90.7, 270.3])(
+    "annonce l'orientation que ffmpeg produit pour un angle de %s° (SH-56)",
+    async (angle) => {
+      const chemin = await makeRotatedFixture(dir, angle);
+      const image = join(dir, 'image.jpg');
+      await extractPoster(chemin, image, 1);
+      const { width, height } = await readPixelGeometry(image);
+
+      expect(await probeVideo(chemin)).toMatchObject({ width, height });
+    },
+    60_000,
+  );
 
   it("ignore l'ancien tag `rotate` seul : ffmpeg ne pivote pas l'image dans ce cas (SH-56)", async () => {
     // Échanger les dimensions ici CRÉERAIT la déformation que la rotation provoquait.
