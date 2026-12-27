@@ -38,7 +38,8 @@
   après la soutenance** si on ne compte pas continuer à l'utiliser.
 * **PCA / rollback :** chaque image est poussée avec deux tags (`latest` + SHA du commit) →
   revenir à la version précédente = republier `docker-compose.staging.yml` avec le SHA voulu et
-  `docker compose up -d`, sans rebuild (< 5 min).
+  `docker compose up -d --timeout 10`, sans rebuild (< 5 min). Procédure à jour :
+  [`PROCESS_RELEASE.md`](../exploitation/PROCESS_RELEASE.md) §4.
 
 ### 3. Critères d'Acceptation (Gherkin - BDD)
 

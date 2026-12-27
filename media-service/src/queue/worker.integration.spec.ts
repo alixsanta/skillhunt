@@ -188,7 +188,7 @@ describeIf('worker de transcodage (intégration Redis + ffmpeg)', () => {
   }
 
   it("ne prend pas un job en attente quand l'arrêt tombe pendant le démarrage", async () => {
-    // Un job pris ici serait transcodé en entier avant l'arrêt : au-delà des 10 s de grâce,
+    // Un job pris ici serait transcodé en entier avant l'arrêt : au-delà du délai de grâce,
     // Docker tuerait le process en plein milieu et laisserait le job bloqué.
     const job = await queue.add('transcode', JOB);
     const download = jest.fn().mockRejectedValue(new Error('ne devrait pas être appelé'));

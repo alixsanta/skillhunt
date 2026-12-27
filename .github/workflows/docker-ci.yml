@@ -42,3 +42,17 @@ jobs:
 
       - name: 🐳 Build de l'image ${{ matrix.service }}
         run: docker build -t skillhunt-${{ matrix.service }}:ci ./${{ matrix.service }}
+
+      # SH-57 — Un arrêt demandé avant que Node ait posé ses gestionnaires ne doit pas être
+      # perdu : c'est le rôle de `tini`, que les tests Jest n'exécutent pas (C2.2.2). `sleep`
+      # remplace Node car il n'a AUCUN gestionnaire : le résultat ne dépend donc pas de la
+      # vitesse du runner. Sans `tini`, Docker doit le tuer et le code devient 137.
+      - name: 🛑 Arrêt d'un process sans gestionnaire de signaux
+        if: matrix.service == 'media-service'
+        run: |
+          id=$(docker run -d skillhunt-media-service:ci sleep 60)
+          docker stop --time 5 "$id" > /dev/null
+          code=$(docker inspect "$id" --format '{{.State.ExitCode}}')
+          docker rm "$id" > /dev/null
+          echo "code de sortie : $code (attendu : 0)"
+          test "$code" = 0

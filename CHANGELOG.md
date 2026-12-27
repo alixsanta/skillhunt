@@ -27,7 +27,7 @@ Règle appliquée au projet : `MAJOR` = rupture d'API publique · `MINOR` = nouv
 
 **Procédure de retour arrière (PCA, < 5 min)** — repointer `docker-compose.staging.yml` sur le tag
 d'image de la version cible, puis `docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --timeout 10`.
-Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`](docs/tickets/SH-30-mise-en-production.md) §4.
+Aucun rebuild. Runbook détaillé : [`docs/exploitation/PROCESS_RELEASE.md`](docs/exploitation/PROCESS_RELEASE.md) §4.
 
 ---
 
@@ -84,7 +84,7 @@ Aucun rebuild. Runbook détaillé : [`docs/tickets/SH-30-mise-en-production.md`]
   attend maintenant que sa connexion à la file soit établie avant de la fermer, sans prendre
   de nouvelle vidéo entre-temps.
 - **Un redéploiement coupait tout transcodage de plus de 10 secondes** (SH-57). Le service a
-  désormais 15 minutes pour finir la vidéo en cours. Une demande d'arrêt reçue pendant son
+  désormais 30 minutes pour finir la vidéo en cours. Une demande d'arrêt reçue pendant son
   lancement n'est plus perdue. Le premier déploiement de cette version coupe encore à 10 s.
 
 ### Sécurité

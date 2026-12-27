@@ -12,7 +12,7 @@
 
 ```bash
 cd skillhunt
-docker compose --profile app up -d --build      # 8 conteneurs, 2-4 min au premier build
+docker compose --profile app up -d --build      # 9 conteneurs, 2-4 min au premier build
 docker compose --profile app ps                 # tous doivent être "healthy"
 ```
 
@@ -110,7 +110,7 @@ Sur Swagger (`/api/docs`), connecté avec le compte **admin** :
 | « Comment sont stockés les mots de passe ? » | **Argon2id**, JWT **RS256** + refresh tokens rotatifs invalidables via Redis |
 | « Et si quelqu'un tape une autre URL ? » | Sur Swagger sans token → **401** ; avec un token freelance sur une route admin → **403** |
 | « C'est testé ? » | `cd backend-core && npm test` · `cd matching-service && pytest` · CI GitHub Actions (lint + audit + tests + build) |
-| « Ça se déploie comment ? » | `docker compose --profile app up` — 8 conteneurs, images durcies **non-root**, un **seul** port publié |
+| « Ça se déploie comment ? » | `docker compose --profile app up` — 9 conteneurs, images durcies **non-root**, un **seul** port publié |
 
 **Architecture en une phrase** : un monolithe NestJS pour le transactionnel, un microservice
 FastAPI isolé pour le matching (écosystème data Python), une gateway nginx en point d'entrée unique,
@@ -122,7 +122,7 @@ le tout sur PostgreSQL/PostGIS + MongoDB + Redis.
 
 | Incident | Réaction |
 |---|---|
-| Un conteneur unhealthy | `docker compose --profile app restart <service>` puis `docker compose --profile app logs -f <service>` |
+| Un conteneur unhealthy | `docker compose --profile app restart --timeout 10 <service>` puis `docker compose --profile app logs -f <service>` |
 | **429** sur le login | Attendre 60 s (rate-limiting par IP — c'est une **fonctionnalité**, l'assumer devant le client) |
 | Écran blanc au chargement | Vider le cache (`Ctrl+Shift+R`) : le bundle Vite est cuit au build |
 | Le matching ne renvoie rien | Vérifier que le freelance a du matériel **VALIDATED** et une position (`scripts/seed-demo.sh` les garantit) |
