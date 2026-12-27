@@ -66,6 +66,13 @@ déploiements rapprochés suffisaient à faire échouer la vidéo, à redéposer
 Job de 20 s interrompu : code 137 et job laissé `active` avec 10 s de grâce ; code 0 et job
 terminé avec 15 min.
 
+Recette sur la stack complète, avec des vidéos déposées par l'API :
+
+| Arrêt demandé | Résultat |
+|---|---|
+| 0 s ou 0,3 s après le lancement (3 essais) | code 0 en moins de 2 s ; vidéo laissée en attente, puis transcodée au redémarrage |
+| Pendant un transcodage | code 0 au bout de 59 s ; vidéo terminée pendant l'arrêt |
+
 ### Critères d'acceptation
 
 ```gherkin
@@ -86,4 +93,5 @@ Scénario : arrêt demandé pendant un transcodage
 - [x] Tests vus en échec avant la correction, puis au vert.
 - [x] Suite complète avec Redis et ffmpeg, lint et build.
 - [x] Scénarios `docker stop` vérifiés sur l'image, à 0 s, 0,3 s et 5 s.
-- [ ] CI verte.
+- [x] CI verte.
+- [x] Recette sur la stack complète, après fusion de la PR n° 114.
