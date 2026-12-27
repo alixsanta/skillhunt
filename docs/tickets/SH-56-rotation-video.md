@@ -44,8 +44,12 @@ déformation que ce ticket corrige. Un test fige ce choix.
 
 La CI de ce ticket a échoué sur un `write EPIPE` sans rapport avec la rotation. Un worker arrêté
 pendant que BullMQ initialise ses connexions laissait un **rejet non géré** : `close()` retire les
-écouteurs d'erreur avant la fin de l'initialisation. Défaut présent depuis SH-15, et réel en
-production : un SIGTERM reçu juste après le démarrage tuait le process au lieu de l'arrêter.
+écouteurs d'erreur avant la fin de l'initialisation. Défaut présent depuis SH-15 : un SIGTERM reçu
+juste après le démarrage pouvait tuer le process au lieu de l'arrêter.
+
+Ce défaut a été révélé par la CI, puis reproduit en local sous Linux, avec le message « Connection
+is closed » et non `EPIPE`. Il n'a pas été observé en production : `media-service` n'est pas encore
+sur `main`.
 
 `closeWorker` attend désormais que les connexions soient prêtes, 2 s au plus pour que l'arrêt
 aboutisse même si Redis est en panne. Mesuré sous Linux sur des démarrages suivis d'un arrêt
