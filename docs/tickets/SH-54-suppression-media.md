@@ -126,4 +126,4 @@ SH-16b), comptes jetables, vidéos générées par ffmpeg.
       `DELETE` s'ajoute, rien d'autre ne bouge.
 - [x] Message de quota cohérent avec ce que le produit permet réellement.
 - [x] Lint, `format:check`, tests et build verts en local (backend 287 tests, front 279).
-- [ ] CI : invérifiable tant que le compte GitHub est verrouillé pour facturation.
+- [x] CI verte sur la PR n° 106 (NestJS, front, accessibilité), puis sur `develop` après fusion.

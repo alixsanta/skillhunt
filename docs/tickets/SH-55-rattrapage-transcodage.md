@@ -46,4 +46,4 @@ BullMQ est traduite de la même façon, quel que soit le chemin qui l'a apprise.
 - [x] Média réellement bloqué par la recette, passé `READY` 2 s après le démarrage du
       correctif. Cinq médias de recette datant du worker vide de SH-15, bloqués depuis
       l'été, sont passés `FAILED` au même démarrage : leur résultat était inexploitable.
-- [ ] CI verte.
+- [x] CI verte sur la PR n° 108 (NestJS), puis sur `develop` après fusion.
