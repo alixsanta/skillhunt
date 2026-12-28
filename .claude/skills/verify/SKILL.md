@@ -8,7 +8,7 @@ description: Recette de vérification e2e de SkillHunt sur la stack conteneuris�
 ## Lancer la stack complète
 
 ```bash
-docker compose --profile app up -d --build   # 8 conteneurs, ~2-4 min
+docker compose --profile app up -d --build   # 9 conteneurs, ~2-4 min
 docker compose --profile app ps              # tout doit être "healthy"
 ```
 

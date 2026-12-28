@@ -60,7 +60,7 @@
 
 **Scénario 4 : Rollback**
 * **GIVEN** un incident sur `:latest` pendant la démo
-* **WHEN** on repointe le compose sur le tag `:<SHA_précédent>` et relance `up -d`
+* **WHEN** on repointe le compose sur le tag `:<SHA_précédent>` et relance `up -d --timeout 10`
 * **THEN** la plateforme revient à l'état antérieur en moins de 5 minutes, sans rebuild.
 
 ### 4. Spécifications Techniques — Runbook de déploiement

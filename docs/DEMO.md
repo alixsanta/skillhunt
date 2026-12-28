@@ -110,7 +110,7 @@ Sur Swagger (`/api/docs`), connecté avec le compte **admin** :
 | « Comment sont stockés les mots de passe ? » | **Argon2id**, JWT **RS256** + refresh tokens rotatifs invalidables via Redis |
 | « Et si quelqu'un tape une autre URL ? » | Sur Swagger sans token → **401** ; avec un token freelance sur une route admin → **403** |
 | « C'est testé ? » | `cd backend-core && npm test` · `cd matching-service && pytest` · CI GitHub Actions (lint + audit + tests + build) |
-| « Ça se déploie comment ? » | `docker compose --profile app up` — 9 conteneurs, images durcies **non-root**, un **seul** port publié |
+| « Ça se déploie comment ? » | `docker compose --profile app up` — 9 conteneurs, les trois services métier en **non-root** (API, matching, média), la gateway comme **seul** point d'entrée de l'application. En staging, c'est le seul port publié ; en local, les bases et le stockage le sont aussi, pour le développement |
 
 **Architecture en une phrase** : un monolithe NestJS pour le transactionnel, un microservice
 FastAPI isolé pour le matching (écosystème data Python), une gateway nginx en point d'entrée unique,

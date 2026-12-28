@@ -284,7 +284,7 @@ services:
   #    donnerait accès à l'état interne de la plateforme ET au contenu des logs. Le tunnel
   #    supprime cette surface sans rien coûter à l'exploitation.
   #
-  # 2. Budget mémoire plafonné. La VM est une b2-7 (7 Go) hébergeant déjà 8 conteneurs ;
+  # 2. Budget mémoire plafonné. La VM est une b2-7 (7 Go) hébergeant déjà 9 conteneurs ;
   #    ces 6 services ajoutent ~1,8 Go bornés. Pour une phase d'observation prolongée,
   #    passer en b2-15 plutôt que de rogner les limites — un conteneur de supervision tué
   #    par l'OOM, c'est une supervision aveugle au pire moment.
