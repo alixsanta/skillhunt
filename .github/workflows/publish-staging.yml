@@ -1,6 +1,6 @@
 name: SkillHunt - Publication images staging (SH-30)
 
-# SH-30 — Mise en production V1.0 : construit les 4 images applicatives et les publie
+# SH-30 — Mise en production V1.0 : construit les 5 images applicatives et les publie
 # sur GitHub Container Registry pour que la VM de staging n'ait qu'à les "pull". Déclenchement
 # manuel (pas encore automatisé sur push develop/main : périmètre restreint ce soir).
 #

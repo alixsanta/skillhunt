@@ -185,10 +185,11 @@ services:
     image: ghcr.io/alixsanta/skillhunt/media-service:latest
     restart: unless-stopped
     # Sans cette ligne, Docker tue le worker 10 s après la demande d'arrêt, donc en plein
-    # transcodage dès que la vidéo dépasse quelques secondes. 15 min : ordre de grandeur mesuré
-    # pour 500 Mo filmés au téléphone (SH-57). Un worker au repos s'arrête aussitôt. Pour ne
-    # pas attendre (retour arrière urgent) : `docker compose up -d --timeout 10`.
-    stop_grace_period: 15m
+    # transcodage dès que la vidéo dépasse quelques secondes. 30 min : le double du temps
+    # d'encodage estimé pour 500 Mo filmés au téléphone (SH-57). Un worker au repos s'arrête
+    # aussitôt. Pour ne pas attendre (retour arrière urgent) :
+    # `docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --timeout 10`.
+    stop_grace_period: 30m
     environment:
       PORT: 3002
       NODE_ENV: production
@@ -283,7 +284,7 @@ services:
   #    donnerait accès à l'état interne de la plateforme ET au contenu des logs. Le tunnel
   #    supprime cette surface sans rien coûter à l'exploitation.
   #
-  # 2. Budget mémoire plafonné. La VM est une b2-7 (7 Go) hébergeant déjà 8 conteneurs ;
+  # 2. Budget mémoire plafonné. La VM est une b2-7 (7 Go) hébergeant déjà 9 conteneurs ;
   #    ces 6 services ajoutent ~1,8 Go bornés. Pour une phase d'observation prolongée,
   #    passer en b2-15 plutôt que de rogner les limites — un conteneur de supervision tué
   #    par l'OOM, c'est une supervision aveugle au pire moment.

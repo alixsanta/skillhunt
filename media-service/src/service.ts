@@ -67,7 +67,7 @@ export async function bootstrap(env: NodeJS.ProcessEnv = process.env): Promise<R
  * Arrêt propre : le worker d'abord, le serveur ensuite.
  *
  * `worker.close()` attend la fin du job en cours, mais Docker n'attend que
- * `stop_grace_period` (15 min dans les fichiers compose) avant de tuer le process. Au-delà,
+ * `stop_grace_period` (30 min dans les fichiers compose) avant de tuer le process. Au-delà,
  * le job reste `active` jusqu'à l'expiration de son verrou, puis BullMQ le reprend depuis le
  * début, UNE seule fois : une seconde interruption le fait échouer (SH-57).
  */

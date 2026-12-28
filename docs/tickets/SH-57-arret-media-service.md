@@ -28,7 +28,7 @@ Deux défauts trouvés en relisant la PR n° 112 (SH-56), et antérieurs à elle
 `main.ts` ne contient plus que ce point d'entrée ; `bootstrap` et `shutdown` sont dans
 `service.ts`. L'ordre de `closeWorker` (pause, attente, fermeture) est inchangé.
 
-**Délai de grâce : 15 minutes**, dans les deux fichiers compose. La taille d'une vidéo est
+**Délai de grâce : 30 minutes**, dans les deux fichiers compose. La taille d'une vidéo est
 limitée à 500 Mo, pas sa durée. Mesures sur 2 cœurs, comme la VM b2-7, avec les options de
 `encode.ts` et une source bruitée :
 
@@ -37,6 +37,10 @@ limitée à 500 Mo, pas sa durée. Mesures sur 2 cœurs, comme la VM b2-7, avec 
 | 1080p à 17 Mb/s | 3 min 55 | 3,8 × la durée | 15 min |
 | 4K à 50 Mb/s | 1 min 20 | 6 × la durée | 8 min |
 
+Ces estimations ne comptent que l'encodage : ni le téléchargement, ni le dépôt des fichiers, ni le
+partage de la VM avec le reste de la stack. Le délai était d'abord de 15 min, sans marge pour la
+première ligne ; la relecture de la PR n° 114 l'a fait doubler.
+
 Un worker au repos s'arrête toujours aussitôt : seul un transcodage en cours fait attendre.
 
 **Écarté** : garder 10 s et compter sur la reprise de BullMQ. Elle n'a lieu qu'une fois ; deux
@@ -44,10 +48,10 @@ déploiements rapprochés suffisaient à faire échouer la vidéo, à redéposer
 
 ### Limites assumées
 
-- **Une vidéo longue et très compressée peut dépasser 15 min** (500 Mo en 1080p à 5 Mb/s :
+- **Une vidéo longue et très compressée peut dépasser 30 min** (500 Mo en 1080p à 5 Mb/s :
   environ 50 min). Elle est alors coupée et reprise une fois, comme avant.
-- **Un déploiement peut attendre jusqu'à 15 min.** Pour un retour arrière urgent (cible
-  < 5 min), `docker compose up -d --timeout 10` passe outre ; la procédure est à jour.
+- **Un déploiement peut attendre jusqu'à 30 min.** Pour un retour arrière urgent (cible
+  < 5 min), l'option `--timeout 10` de `up -d` passe outre ; la procédure est à jour.
 - **Redis en panne pendant un job** : le worker ne peut pas enregistrer son résultat et attend
   jusqu'au bout du délai. Au repos, l'arrêt aboutit normalement.
 - **Le premier déploiement coupe encore à 10 s** : Docker applique le délai fixé à la création
@@ -76,7 +80,7 @@ Scénario : arrêt demandé pendant le lancement
   Et le job est toujours en attente
 
 Scénario : arrêt demandé pendant un transcodage
-  Étant donné un transcodage en cours de moins de 15 minutes
+  Étant donné un transcodage en cours de moins de 30 minutes
   Quand Docker demande l'arrêt du worker
   Alors le transcodage se termine avant l'arrêt
 ```
